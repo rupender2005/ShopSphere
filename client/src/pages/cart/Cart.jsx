@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  Alert,
   Box,
   Button,
   Container,
@@ -13,17 +14,42 @@ import { Add, Delete, Remove } from "@mui/icons-material";
 import useCartStore from "../../store/cartStore";
 import Loader from "../../components/common/Loader";
 import SafeImage from "../../components/common/SafeImage";
+import ApiError from "../../components/common/ApiError";
+
 const Cart = () => {
   const { cart, isLoading, error, fetchCart, updateCartItem, removeFromCart } =
-      useCartStore(),
-    nav = useNavigate();
+    useCartStore();
+  const navigate = useNavigate();
+
   useEffect(() => {
     fetchCart().catch(() => {});
   }, [fetchCart]);
-  if (isLoading && !cart) return <Loader fullScreen />;
-  if (!cart?.items?.length)
+
+  // Store actions record failures for the page to display.
+  const runAction = async (action) => {
+    try {
+      await action();
+    } catch {
+      // The store retains the error and the last successfully loaded cart.
+    }
+  };
+  const retry = () => runAction(fetchCart);
+
+  if (!cart) {
+    if (error && !isLoading) {
+      return (
+        <Container maxWidth="sm" sx={{ py: 8 }}>
+          <ApiError message={error} onRetry={retry} />
+        </Container>
+      );
+    }
+    return <Loader fullScreen text="Loading your cart..." />;
+  }
+
+  if (!cart.items?.length) {
     return (
       <Container sx={{ py: 10, textAlign: "center" }}>
+        {error && <ApiError message={error} onRetry={retry} />}
         <Typography variant="h3" fontWeight={800}>
           Your cart is empty
         </Typography>
@@ -35,101 +61,73 @@ const Cart = () => {
         </Button>
       </Container>
     );
+  }
+
   return (
-    <Container maxWidth="lg" sx={{ py: 6 }}>
+    <Container maxWidth="lg" sx={{ py: 6 }} aria-busy={isLoading}>
       <Typography variant="h3" fontWeight={800} mb={4}>
         Shopping cart
       </Typography>
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" },
-          gap: 5,
-        }}
-      >
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }} action={
+          <Button color="inherit" size="small" disabled={isLoading} onClick={retry}>
+            Refresh
+          </Button>
+        }>
+          {error}
+        </Alert>
+      )}
+      <Box sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" },
+        gap: 5,
+      }}>
         <Box>
-          {cart.items.map((i) => (
-            <Box
-              key={i.product._id}
-              sx={{
-                display: "flex",
-                gap: 2,
-                alignItems: "center",
-                py: 2,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
+          {cart.items.map((item) => (
+            <Box key={item.product._id} sx={{
+              display: "flex",
+              gap: 2,
+              alignItems: "center",
+              py: 2,
+              borderBottom: "1px solid",
+              borderColor: "divider",
+            }}>
               <SafeImage
-                src={i.product.thumbnail || i.product.images?.[0]}
-                alt={`${i.product.name} product`}
-                sx={{
-                  width: 100,
-                  height: 100,
-                  objectFit: "cover",
-                  borderRadius: 2,
-                }}
+                src={item.product.thumbnail || item.product.images?.[0]}
+                alt={`${item.product.name} product`}
+                sx={{ width: { xs: 70, sm: 100 }, height: { xs: 70, sm: 100 }, objectFit: "cover", borderRadius: 2 }}
               />
-              <Box sx={{ flex: 1 }}>
-                <Typography
-                  component={Link}
-                  to={`/products/${i.product._id}`}
-                  fontWeight={700}
-                >
-                  {i.product.name}
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography component={Link} to={`/products/${item.product._id}`} fontWeight={700}>
+                  {item.product.name}
                 </Typography>
                 <Typography color="text.secondary">
-                  ₹
-                  {Number(i.product.discountPrice ?? i.product.price).toFixed(
-                    2,
-                  )}
+                  ₹{Number(item.product.discountPrice ?? item.product.price).toFixed(2)}
                 </Typography>
                 <Stack direction="row" alignItems="center" gap={1} mt={1}>
-                  <IconButton
-                    size="small"
-                    aria-label={`Decrease quantity of ${i.product.name}`}
-                    disabled={i.quantity <= 1}
-                    onClick={() =>
-                      updateCartItem(i.product._id, i.quantity - 1)
-                    }
-                  >
+                  <IconButton size="small" aria-label={`Decrease quantity of ${item.product.name}`}
+                    disabled={isLoading || item.quantity <= 1}
+                    onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity - 1))}>
                     <Remove />
                   </IconButton>
-                  <Typography>{i.quantity}</Typography>
-                  <IconButton
-                    size="small"
-                    aria-label={`Increase quantity of ${i.product.name}`}
-                    disabled={i.quantity >= i.product.stock}
-                    onClick={() =>
-                      updateCartItem(i.product._id, i.quantity + 1)
-                    }
-                  >
+                  <Typography>{item.quantity}</Typography>
+                  <IconButton size="small" aria-label={`Increase quantity of ${item.product.name}`}
+                    disabled={isLoading || item.quantity >= item.product.stock}
+                    onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity + 1))}>
                     <Add />
                   </IconButton>
                 </Stack>
               </Box>
-              <IconButton
-                color="error"
-                aria-label={`Remove ${i.product.name} from cart`}
-                onClick={() => removeFromCart(i.product._id)}
-              >
+              <IconButton color="error" disabled={isLoading}
+                aria-label={`Remove ${item.product.name} from cart`}
+                onClick={() => runAction(() => removeFromCart(item.product._id))}>
                 <Delete />
               </IconButton>
             </Box>
           ))}
         </Box>
-        <Box
-          sx={{
-            p: 3,
-            bgcolor: "background.paper",
-            borderRadius: 3,
-            boxShadow: 1,
-            height: "fit-content",
-          }}
-        >
-          <Typography variant="h6" fontWeight={800}>
-            Summary
-          </Typography>
+        <Box sx={{ p: 3, bgcolor: "background.paper", borderRadius: 3, boxShadow: 1, height: "fit-content" }}>
+          <Typography variant="h6" fontWeight={800}>Summary</Typography>
           <Stack direction="row" justifyContent="space-between" my={2}>
             <Typography>Items</Typography>
             <Typography>{cart.totalItems}</Typography>
@@ -137,25 +135,15 @@ const Cart = () => {
           <Divider />
           <Stack direction="row" justifyContent="space-between" my={2}>
             <Typography variant="h6">Subtotal</Typography>
-            <Typography variant="h6">
-              ₹{Number(cart.totalPrice || 0).toFixed(2)}
-            </Typography>
+            <Typography variant="h6">₹{Number(cart.totalPrice || 0).toFixed(2)}</Typography>
           </Stack>
-          <Button
-            fullWidth
-            variant="contained"
-            onClick={() => nav("/checkout")}
-          >
+          <Button fullWidth variant="contained" disabled={isLoading} onClick={() => navigate("/checkout")}>
             Checkout
           </Button>
-          {error && (
-            <Typography color="error" mt={2}>
-              {error}
-            </Typography>
-          )}
         </Box>
       </Box>
     </Container>
   );
 };
+
 export default Cart;

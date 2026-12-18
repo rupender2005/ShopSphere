@@ -20,30 +20,36 @@ const Home = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [productsError, setProductsError] = useState("");
+  const [categoriesError, setCategoriesError] = useState("");
 
-  const loadHomeData = useCallback(async () => {
+  const loadProducts = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setProductsError("");
     try {
-      const [productsResponse, categoriesResponse] = await Promise.all([
-        productService.getProducts({ featured: "true", limit: 8 }),
-        categoryService.getCategories(),
-      ]);
-      setProducts(productsResponse.data?.products || []);
-      setCategories(
-        Array.isArray(categoriesResponse.data) ? categoriesResponse.data : [],
-      );
-    } catch (requestError) {
-      setError(requestError.message || "Unable to load the home page data.");
+      const response = await productService.getProducts({ featured: "true", limit: 8 });
+      setProducts(response.data?.products || []);
+    } catch (error) {
+      setProductsError(error.message || "Unable to load featured products.");
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loadCategories = useCallback(async () => {
+    setCategoriesError("");
+    try {
+      const response = await categoryService.getCategories();
+      setCategories(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      setCategoriesError(error.message || "Unable to load categories.");
+    }
+  }, []);
+
   useEffect(() => {
-    loadHomeData();
-  }, [loadHomeData]);
+    loadProducts();
+    loadCategories();
+  }, [loadProducts, loadCategories]);
 
   return (
     <Box>
@@ -79,10 +85,7 @@ const Home = () => {
 
       <Box sx={{ bgcolor: "#f8fafc", py: { xs: 6, md: 8 } }}>
         <Container maxWidth="lg">
-          {error ? (
-            <ApiError message={error} onRetry={loadHomeData} />
-          ) : (
-            <>
+          {categoriesError && <ApiError message={categoriesError} onRetry={loadCategories} />}
           {categories.length > 0 && (
             <Box sx={{ mb: { xs: 7, md: 9 } }}>
               <Stack
@@ -193,7 +196,9 @@ const Home = () => {
               </Button>
             </Stack>
 
-            {loading ? (
+            {productsError ? (
+              <ApiError message={productsError} onRetry={loadProducts} />
+            ) : loading ? (
               <Loader />
             ) : products.length === 0 ? (
               <Card
@@ -232,8 +237,6 @@ const Home = () => {
               </Box>
             )}
           </Box>
-            </>
-          )}
         </Container>
       </Box>
     </Box>
