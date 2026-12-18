@@ -10,7 +10,7 @@ A MERN ecommerce application with a customer storefront and an admin area.
 
 ## Local setup
 
-Install Node.js and MongoDB, then install dependencies in each application.
+Install Node.js 22.12 or later and MongoDB, then install dependencies in each application.
 
 ```bash
 cd server
@@ -55,4 +55,4 @@ npm run build
 - `client/src/services/` contains API clients.
 - `server/routes/` and `server/controllers/` handle application requests.
 - `server/models/` defines the data models.
-- `client/tests/` and `server/tests/` contain the current automated checks.
+- `client/tests/` and `server/tests/` contain the current automated checks. Client tests include cart interactions and independent homepage loading states. The browser interaction tests use jsdom and Vite.
