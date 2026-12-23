@@ -3,7 +3,7 @@ const { Product } = require("../models/product.model");
 const { ResponseHandler } = require("../utils/responseHandler");
 
 // Recalculate Cart
-const recalculateCart = async (cart) => {
+const recalculateCart = async (cart, adjustments = []) => {
   const productIds = cart.items.map((item) => item.product);
 
   const products = await Product.find({
@@ -23,13 +23,25 @@ const recalculateCart = async (cart) => {
     const product = productMap.get(item.product.toString());
 
     if (!product) {
+      adjustments.push({ productId: String(item.product), reason: "unavailable" });
       continue;
     }
 
     const quantity = Math.min(item.quantity, product.stock);
 
     if (quantity <= 0) {
+      adjustments.push({ productId: String(item.product), reason: "out_of_stock" });
       continue;
+    }
+
+    if (quantity < item.quantity) {
+      adjustments.push({
+        productId: String(item.product),
+        name: product.name,
+        reason: "quantity_reduced",
+        previousQuantity: item.quantity,
+        quantity,
+      });
     }
 
     const price =
@@ -66,13 +78,17 @@ const getCart = async (req, res) => {
       });
     }
 
-    cart = await recalculateCart(cart);
+    const adjustments = [];
+    cart = await recalculateCart(cart, adjustments);
 
     await cart.save();
 
     await cart.populate("items.product");
 
-    return ResponseHandler(res, 200, true, "Cart fetched successfully", cart);
+    return ResponseHandler(res, 200, true, "Cart fetched successfully", {
+      ...cart.toObject(),
+      adjustments,
+    });
   } catch (error) {
     return ResponseHandler(
       res,

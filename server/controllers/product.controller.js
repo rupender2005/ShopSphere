@@ -41,6 +41,22 @@ const getProducts = async (req, res) => {
       limit = 10,
     } = req.query;
 
+    if (
+      !/^\d+$/.test(String(page)) ||
+      !/^\d+$/.test(String(limit)) ||
+      !Number.isSafeInteger(Number(page)) ||
+      !Number.isSafeInteger(Number(limit)) ||
+      Number(page) < 1 ||
+      Number(limit) < 1 ||
+      !Number.isSafeInteger((Number(page) - 1) * Number(limit))
+    ) {
+      return ResponseHandler(res, 400, false, "Page and limit must be positive integers");
+    }
+
+    if (category && !mongoose.isValidObjectId(category)) {
+      return ResponseHandler(res, 400, false, "Invalid category ID");
+    }
+
     const filter = {
       isActive: true,
     };

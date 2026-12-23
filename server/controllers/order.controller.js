@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { Order } = require("../models/order.model");
 const { Cart } = require("../models/cart.model");
 const { Product } = require("../models/product.model");
@@ -67,7 +68,7 @@ const createOrder = async (req, res) => {
       (subtotal + shippingFee + marketplaceFee + codFee).toFixed(2),
     );
 
-    const order = await Order.create({
+    const orderData = {
       user: req.user._id,
       items,
       shippingAddress,
@@ -80,22 +81,35 @@ const createOrder = async (req, res) => {
       totalAmount,
       paymentMethod: selectedPaymentMethod,
       inventoryDeducted: selectedPaymentMethod === "COD",
-    });
-
+    };
+    let order;
     if (selectedPaymentMethod === "COD") {
-      for (const item of cart.items) {
-        const product = await Product.findById(item.product._id);
-
-        product.stock -= item.quantity;
-
-        await product.save();
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          for (const item of items) {
+            const result = await Product.updateOne(
+              { _id: item.product, isActive: true, stock: { $gte: item.quantity } },
+              { $inc: { stock: -item.quantity } },
+              { session },
+            );
+            if (result.modifiedCount !== 1) {
+              const error = new Error("Not enough stock for " + item.name);
+              error.code = "INSUFFICIENT_STOCK";
+              throw error;
+            }
+          }
+          [order] = await Order.create([orderData], { session });
+          cart.items = [];
+          cart.totalItems = 0;
+          cart.totalPrice = 0;
+          await cart.save({ session });
+        });
+      } finally {
+        await session.endSession();
       }
-
-      cart.items = [];
-      cart.totalItems = 0;
-      cart.totalPrice = 0;
-
-      await cart.save();
+    } else {
+      order = await Order.create(orderData);
     }
 
     const createdOrder = await Order.findById(order._id)
@@ -114,6 +128,9 @@ const createOrder = async (req, res) => {
       createdOrder,
     );
   } catch (error) {
+    if (error.code === "INSUFFICIENT_STOCK") {
+      return ResponseHandler(res, 409, false, error.message);
+    }
     return ResponseHandler(
       res,
       500,

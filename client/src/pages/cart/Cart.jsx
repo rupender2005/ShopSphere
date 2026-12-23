@@ -34,6 +34,18 @@ const Cart = () => {
     }
   };
   const retry = () => runAction(fetchCart);
+  const adjustmentsNotice = cart?.adjustments?.length > 0 && (
+    <Alert severity="warning" sx={{ mb: 3 }}>
+      <Typography fontWeight={700}>Your cart was updated due to availability.</Typography>
+      {cart.adjustments.map((item) => (
+        <Typography key={item.productId} variant="body2">
+          {item.reason === "quantity_reduced"
+            ? `${item.name || "Product"} was reduced from ${item.previousQuantity} to ${item.quantity}.`
+            : `${item.name || "A product"} was removed because it is unavailable.`}
+        </Typography>
+      ))}
+    </Alert>
+  );
 
   if (!cart) {
     if (error && !isLoading) {
@@ -49,6 +61,7 @@ const Cart = () => {
   if (!cart.items?.length) {
     return (
       <Container sx={{ py: 10, textAlign: "center" }}>
+        {adjustmentsNotice}
         {error && <ApiError message={error} onRetry={retry} />}
         <Typography variant="h3" fontWeight={800}>
           Your cart is empty
@@ -68,6 +81,7 @@ const Cart = () => {
       <Typography variant="h3" fontWeight={800} mb={4}>
         Shopping cart
       </Typography>
+      {adjustmentsNotice}
       {error && (
         <Alert severity="error" sx={{ mb: 3 }} action={
           <Button color="inherit" size="small" disabled={isLoading} onClick={retry}>
