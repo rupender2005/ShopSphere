@@ -3,6 +3,7 @@ const { Product } = require("../models/product.model");
 const { Order } = require("../models/order.model");
 const { Category } = require("../models/category.model");
 const { ResponseHandler } = require("../utils/responseHandler");
+const { cancelOrder } = require("../utils/cancelOrder");
 
 // Get Dashboard Stats
 const getDashboardStats = async (req, res) => {
@@ -127,6 +128,13 @@ const updateOrderStatus = async (req, res) => {
 
     if (!order) {
       return ResponseHandler(res, 404, false, "Order not found");
+    }
+
+    if (orderStatus === "Cancelled") {
+      const result = await cancelOrder({ orderId });
+      return result.error
+        ? ResponseHandler(res, result.status, false, result.error)
+        : ResponseHandler(res, 200, true, "Order status updated successfully", result.order);
     }
 
     order.orderStatus = orderStatus;

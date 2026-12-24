@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
     loginToken: {
       type: String,
       select: false,
+      // SHA-256 hash of the active bearer token; legacy plaintext rows migrate on use.
     },
 
     googleId: {

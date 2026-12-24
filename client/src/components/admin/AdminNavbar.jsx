@@ -63,11 +63,8 @@ const AdminNavbar = ({ onMenuClick }) => {
     try {
       await logout();
       navigate("/");
-    } catch (error) {
-      console.error(
-        "Error in client > components > admin > AdminNavbar > handleLogout:",
-        error,
-      );
+    } catch {
+      console.error("Logout failed");
     }
   };
 

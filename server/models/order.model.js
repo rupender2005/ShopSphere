@@ -198,6 +198,11 @@ const orderSchema = new mongoose.Schema(
       default: "",
     },
 
+    razorpayRefundAttempt: {
+      type: Number,
+      default: 0,
+    },
+
     razorpaySignature: {
       type: String,
       required: false,

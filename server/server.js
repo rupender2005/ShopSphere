@@ -22,14 +22,23 @@ const reviewRoute = require("./routes/review.route");
 const adminRoute = require("./routes/admin.route");
 
 const errorHandler = require("./middleware/error.middleware");
+const securityHeaders = require("./middleware/securityHeaders.middleware");
 
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", process.env.TRUST_PROXY === "1" ? 1 : false);
+app.use(securityHeaders);
 const PORT = Number(process.env.PORT) || 5000;
 
 if (!process.env.JWT_SECRET) {
   console.error(
     "JWT_SECRET is required. Add it to Render Environment Variables.",
   );
+  process.exit(1);
+}
+
+if (process.env.NODE_ENV === "production" && process.env.JWT_SECRET.length < 32) {
+  console.error("JWT_SECRET must contain at least 32 characters in production.");
   process.exit(1);
 }
 
@@ -109,7 +118,7 @@ const startServer = async () => {
       transporter.verify((error) => {
         if (error) {
           console.error("Email configuration check failed:");
-          console.error(error.message);
+          console.error(error?.name || "Email configuration error");
           return;
         }
 
@@ -125,7 +134,7 @@ const startServer = async () => {
       console.log(`Server is running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Error starting ShopSphere server:", error);
+    console.error("ShopSphere startup failed:", error?.name || "Error");
     process.exit(1);
   }
 };

@@ -23,7 +23,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > register";
 
-      console.error("Error in client > store > authStore > register:", error);
+      console.error("Registration request failed");
 
       set({
         isLoading: false,
@@ -52,7 +52,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > login";
 
-      console.error("Error in client > store > authStore > login:", error);
+      console.error("Login request failed");
 
       set({
         isLoading: false,
@@ -81,7 +81,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > logout";
 
-      console.error("Error in client > store > authStore > logout:", error);
+      console.error("Logout request failed");
 
       // Clear local auth even if the server logout request fails
       set({
@@ -113,7 +113,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > getMe";
 
-      console.error("Error in client > store > authStore > getMe:", error);
+      console.error("Profile request failed");
 
       set({
         user: null,
@@ -144,10 +144,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > forgotPassword";
 
-      console.error(
-        "Error in client > store > authStore > forgotPassword:",
-        error,
-      );
+      console.error("Password reset request failed");
 
       set({
         isLoading: false,
@@ -173,10 +170,7 @@ const useAuthStore = create((set) => ({
       const message =
         error.message || "Error in client > store > authStore > resetPassword";
 
-      console.error(
-        "Error in client > store > authStore > resetPassword:",
-        error,
-      );
+      console.error("Password reset failed");
 
       set({
         isLoading: false,

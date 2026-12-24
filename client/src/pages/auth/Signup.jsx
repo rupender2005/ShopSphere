@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import useAuthStore from "../../store/authStore";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
+import safeRedirect from "../../utils/safeRedirect";
 
 const Signup = () => {
   const { register, googleLogin, isAuthenticated, isLoading, error, clearError } = useAuthStore();
@@ -22,7 +23,8 @@ const Signup = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [googleError, setGoogleError] = useState("");
-  const redirect = new URLSearchParams(loc.search).get("redirect") || "/";
+  const [registrationMessage, setRegistrationMessage] = useState("");
+  const redirect = safeRedirect(new URLSearchParams(loc.search).get("redirect"));
 
   useEffect(() => {
     if (isAuthenticated) nav(redirect, { replace: true });
@@ -32,8 +34,10 @@ const Signup = () => {
   const submit = async (event) => {
     event.preventDefault();
     setGoogleError("");
+    setRegistrationMessage("");
     try {
-      await register({ name, email, password });
+      const response = await register({ name, email, password });
+      setRegistrationMessage(response?.message || "Registration request received.");
     } catch {}
   };
 
@@ -57,6 +61,7 @@ const Signup = () => {
           </Stack>
 
           {(error || googleError) && <Alert severity="error">{googleError || error}</Alert>}
+          {registrationMessage && <Alert severity="success">{registrationMessage}</Alert>}
 
           <GoogleSignInButton
             onSuccess={handleGoogleSuccess}

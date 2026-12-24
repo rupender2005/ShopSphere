@@ -16,14 +16,15 @@ const refundCapturedPayment = async (razorpay, payment, orderId, reason) => {
     const refund = await razorpay.payments.refund(payment.id, {
       amount: remainingAmount,
       speed: "normal",
+      receipt: `ss_${crypto.createHash("sha256").update(`${orderId}:${payment.id}:${reason}`).digest("hex").slice(0, 32)}`,
       notes: { orderId: String(orderId), reason },
     });
     return {
-      status: refund.status === "processed" ? "processed" : "pending",
+      status: ["processed", "pending"].includes(refund.status) ? refund.status : "failed",
       id: refund.id || "",
     };
-  } catch (error) {
-    console.error("Unable to refund captured ShopSphere payment:", error.message);
+  } catch {
+    console.error("Unable to refund captured ShopSphere payment");
     return { status: "failed", id: "" };
   }
 };
@@ -32,8 +33,9 @@ const recordRefundResult = async (order, payment, signature, refund) => {
   order.razorpayPaymentId = payment.id;
   order.razorpaySignature = signature;
   order.razorpayRefundId = refund.id || "";
-  order.paymentStatus =
-    refund.status === "processed" ? "Refunded" : "Refund pending";
+  order.paymentStatus = refund.status === "processed"
+    ? "Refunded"
+    : refund.status === "pending" ? "Refund pending" : "Paid";
   order.orderStatus = "Cancelled";
   order.cancelledAt = order.cancelledAt || new Date();
   await order.save();
@@ -120,29 +122,13 @@ const createPaymentOrder = async (req, res) => {
       },
     );
   } catch (error) {
-    console.error("Error in server > controllers > payment", {
-      message: error?.message,
-      code: error?.code,
-      statusCode: error?.statusCode,
-      description: error?.description,
-      error: error?.error,
-      response: error?.response?.data,
-      stack: error?.stack,
-    });
+    console.error("Razorpay order creation failed");
 
     if (error?.code === "RAZORPAY_NOT_CONFIGURED") {
       return ResponseHandler(res, 503, false, error.message);
     }
 
-    return ResponseHandler(
-      res,
-      502,
-      false,
-      error?.description ||
-        error?.error?.description ||
-        error?.message ||
-        "Razorpay order creation failed",
-    );
+    return ResponseHandler(res, 502, false, "Razorpay order creation failed");
   }
 };
 
@@ -208,7 +194,7 @@ const verifyPayment = async (req, res) => {
     let payment;
     try {
       payment = await razorpay.payments.fetch(razorpayPaymentId);
-    } catch (error) {
+    } catch {
       return ResponseHandler(
         res,
         502,
@@ -399,7 +385,7 @@ const verifyPayment = async (req, res) => {
       return ResponseHandler(res, 503, false, error.message);
     }
 
-    console.error("Error in server > controllers > payment", error.message);
+    console.error("Payment verification failed:", error?.name || "Error");
     return ResponseHandler(
       res,
       500,

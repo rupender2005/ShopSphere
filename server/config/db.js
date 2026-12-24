@@ -13,7 +13,7 @@ const connectDB = async () => {
     console.log(`Port: ${conn.connection.port}`);
     console.log(`Database: ${conn.connection.name}`);
   } catch (error) {
-    console.error("Error in server > config > db:", error.message);
+    console.error("MongoDB connection failed:", error?.name || "Error");
     process.exit(1);
   }
 };

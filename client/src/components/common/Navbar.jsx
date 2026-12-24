@@ -67,11 +67,8 @@ const Navbar = () => {
 
       closeDrawer();
       navigate("/");
-    } catch (error) {
-      console.error(
-        "Error in client > components > common > Navbar > handleLogout:",
-        error,
-      );
+    } catch {
+      console.error("Logout failed");
     }
   };
 

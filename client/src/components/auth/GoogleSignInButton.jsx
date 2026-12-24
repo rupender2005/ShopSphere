@@ -60,8 +60,8 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
         width: Math.min(420, buttonRef.current.clientWidth || 420),
         logo_alignment: "left",
       });
-    } catch (error) {
-      console.error("Google Sign-In initialization failed:", error);
+    } catch {
+      console.error("Google Sign-In initialization failed");
       onError?.("Unable to initialize Google Sign-In.");
     }
 

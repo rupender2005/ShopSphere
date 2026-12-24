@@ -12,7 +12,7 @@ const sendEmail = async (to, subject, html, text) => {
 
     await transporter.sendMail(message);
   } catch (error) {
-    console.error("Error in server > utils > email > sendEmail", error);
+    console.error("Email delivery failed:", error?.name || "Error");
     throw error;
   }
 };

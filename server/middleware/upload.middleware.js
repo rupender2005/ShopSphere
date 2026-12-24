@@ -1,5 +1,5 @@
 const multer = require("multer");
-const { ResponseHandler } = require("../utils/responseHandler");
+const sharp = require("sharp");
 
 const storage = multer.memoryStorage();
 
@@ -9,11 +9,13 @@ const fileFilter = (req, file, cb) => {
     const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error("Error in server > middleware > upload"), false);
+      const error = new Error("Only JPEG, PNG, and WebP images are supported");
+      error.code = "INVALID_FILE_TYPE";
+      return cb(error, false);
     }
 
     cb(null, true);
-  } catch (error) {
+  } catch {
     cb(new Error("Error in server > middleware > upload"), false);
   }
 };
@@ -26,4 +28,19 @@ const upload = multer({
   },
 });
 
+const validateImageSignatures = async (req, res, next) => {
+  try {
+    for (const file of req.files || []) {
+      const { format } = await sharp(file.buffer).metadata();
+      if (!["jpeg", "png", "webp"].includes(format)) throw new Error("INVALID_FILE_TYPE");
+    }
+    next();
+  } catch {
+    const error = new Error("Only valid JPEG, PNG, and WebP images are supported");
+    error.code = "INVALID_FILE_TYPE";
+    next(error);
+  }
+};
+
 module.exports = upload;
+module.exports.validateImageSignatures = validateImageSignatures;

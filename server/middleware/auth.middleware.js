@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const hashToken = require("../utils/hashToken");
 
 const { User } = require("../models/user.model");
 const { ResponseHandler } = require("../utils/responseHandler");
@@ -29,7 +30,10 @@ const protect = async (req, res, next) => {
       return ResponseHandler(res, 401, false, "User not found");
     }
 
-    if (user.loginToken !== token) {
+    if (user.loginToken === token) {
+      user.loginToken = hashToken(token);
+      await user.save();
+    } else if (user.loginToken !== hashToken(token)) {
       return ResponseHandler(
         res,
         401,

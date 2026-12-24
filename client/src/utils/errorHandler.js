@@ -6,7 +6,7 @@ const handleServiceError = (error, serviceName, methodName) => {
   const fallbackMessage = `Error in client > services > ${serviceName} > ${methodName}`;
   const message = getErrorMessage(error, fallbackMessage);
 
-  console.error(fallbackMessage + ":", error);
+  console.error(fallbackMessage + ":", error?.response?.status || "network error");
 
   return new Error(message);
 };

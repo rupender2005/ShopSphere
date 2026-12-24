@@ -39,13 +39,8 @@ const verifyGoogleIdToken = async (
     }
 
     return payload;
-  } catch (error) {
-    console.error(
-      "Error in server > utils > google > verifyGoogleToken:",
-      error.message,
-    );
-
-    throw new Error(error.message || "Google token verification failed.");
+  } catch {
+    throw new Error("Google token verification failed.");
   }
 };
 

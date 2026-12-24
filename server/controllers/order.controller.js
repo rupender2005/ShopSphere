@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const { Order } = require("../models/order.model");
 const { Cart } = require("../models/cart.model");
 const { Product } = require("../models/product.model");
-const { getRazorpay } = require("../config/razorpay");
+const { cancelOrder: cancelOrderService } = require("../utils/cancelOrder");
 const { ResponseHandler } = require("../utils/responseHandler");
 const { sendOrderConfirmation } = require("../utils/email/sendOrderConfirmation");
 
@@ -196,81 +196,10 @@ const getOrder = async (req, res) => {
 // Cancel Order
 const cancelOrder = async (req, res) => {
   try {
-    const { orderId } = req.params;
-
-    const order = await Order.findOne({
-      _id: orderId,
-      user: req.user._id,
-    });
-
-    if (!order) {
-      return ResponseHandler(res, 404, false, "Order not found");
-    }
-
-    if (
-      order.orderStatus === "Delivered" ||
-      order.orderStatus === "Cancelled"
-    ) {
-      return ResponseHandler(res, 400, false, `Order cannot be cancelled`);
-    }
-
-    order.orderStatus = "Cancelled";
-    order.cancelledAt = new Date();
-
-    if (order.paymentStatus === "Paid") {
-      if (!order.razorpayPaymentId) {
-        return ResponseHandler(
-          res,
-          409,
-          false,
-          "Paid order cannot be cancelled because its payment reference is missing",
-        );
-      }
-
-      try {
-        const razorpay = getRazorpay();
-        await razorpay.payments.refund(order.razorpayPaymentId, {
-          amount: Math.round(order.totalAmount * 100),
-          speed: "normal",
-          notes: {
-            orderId: order._id.toString(),
-          },
-        });
-      } catch (error) {
-        return ResponseHandler(
-          res,
-          502,
-          false,
-          "Payment refund could not be completed. The order was not cancelled.",
-        );
-      }
-
-      order.paymentStatus = "Refunded";
-    }
-
-    if (order.inventoryDeducted) {
-      for (const item of order.items) {
-        const product = await Product.findById(item.product);
-
-        if (product) {
-          product.stock += item.quantity;
-
-          await product.save();
-        }
-      }
-
-      order.inventoryDeducted = false;
-    }
-
-    await order.save();
-
-    return ResponseHandler(
-      res,
-      200,
-      true,
-      "Order cancelled successfully",
-      order,
-    );
+    const result = await cancelOrderService({ orderId: req.params.orderId, userId: req.user._id });
+    return result.error
+      ? ResponseHandler(res, result.status, false, result.error)
+      : ResponseHandler(res, 200, true, "Order cancelled successfully", result.order);
   } catch (error) {
     return ResponseHandler(
       res,

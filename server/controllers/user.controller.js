@@ -85,7 +85,7 @@ const updateUser = async (req, res) => {
       updatedUser,
     );
   } catch (error) {
-    console.error("Error in server > controllers > user:", error);
+    console.error("User update failed:", error?.name || "Error");
 
     return ResponseHandler(
       res,

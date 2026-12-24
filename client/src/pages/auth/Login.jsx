@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import useAuthStore from "../../store/authStore";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
+import safeRedirect from "../../utils/safeRedirect";
 
 const Login = () => {
   const { login, googleLogin, isAuthenticated, isLoading, error, clearError } = useAuthStore();
@@ -21,7 +22,7 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [googleError, setGoogleError] = useState("");
-  const redirect = loc.state?.from?.pathname || new URLSearchParams(loc.search).get("redirect") || "/";
+  const redirect = safeRedirect(loc.state?.from?.pathname || new URLSearchParams(loc.search).get("redirect"));
 
   useEffect(() => {
     if (isAuthenticated) nav(redirect, { replace: true });

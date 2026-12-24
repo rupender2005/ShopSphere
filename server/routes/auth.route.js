@@ -4,6 +4,7 @@ const router = express.Router();
 
 const { protect } = require("../middleware/auth.middleware");
 const { validate } = require("../middleware/validate.middleware");
+const rateLimit = require("../middleware/rateLimit.middleware");
 
 const {
   registerSchema,
@@ -27,13 +28,13 @@ const {
 } = require("../controllers/auth.controller");
 
 // Register User
-router.post("/register", validate(registerSchema), register);
+router.post("/register", rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }), validate(registerSchema), register);
 
 // Login User
-router.post("/login", validate(loginSchema), login);
+router.post("/login", rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }), validate(loginSchema), login);
 
 // Google Login / Register
-router.post("/google", validate(googleLoginSchema), googleLogin);
+router.post("/google", rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }), validate(googleLoginSchema), googleLogin);
 
 // Logout User
 router.post("/logout", protect, logout);
@@ -42,10 +43,10 @@ router.post("/logout", protect, logout);
 router.get("/me", protect, getMe);
 
 // Forgot Password
-router.post("/forgot-password", validate(forgotPasswordSchema), forgotPassword);
+router.post("/forgot-password", rateLimit({ limit: 5, windowMs: 60 * 60 * 1000 }), validate(forgotPasswordSchema), forgotPassword);
 
 // Verify password reset OTP
-router.post("/verify-reset-otp", validate(verifyResetOtpSchema), verifyResetOtp);
+router.post("/verify-reset-otp", rateLimit({ limit: 5, windowMs: 15 * 60 * 1000 }), validate(verifyResetOtpSchema), verifyResetOtp);
 
 // Reset Password
 router.put(

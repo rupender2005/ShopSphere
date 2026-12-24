@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const hashToken = require("../utils/hashToken");
 
 const { User } = require("../models/user.model");
 const { ResponseHandler } = require("../utils/responseHandler");
@@ -52,27 +53,22 @@ const register = async (req, res) => {
     const userExists = await User.findOne({ email });
 
     if (userExists) {
-      return ResponseHandler(res, 400, false, "User already exists");
+      return ResponseHandler(res, 201, true, "Registration request received. You can now try signing in.", null);
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
+    await User.create({
       name,
       email,
       password: hashedPassword,
     });
 
-    const userData = await User.findById(user._id).select("-password");
-
-    return ResponseHandler(
-      res,
-      201,
-      true,
-      "User registered successfully",
-      userData,
-    );
+    return ResponseHandler(res, 201, true, "Registration request received. You can now try signing in.", null);
   } catch (error) {
+    if (error?.code === 11000) {
+      return ResponseHandler(res, 201, true, "Registration request received. You can now try signing in.", null);
+    }
     return ResponseHandler(
       res,
       500,
@@ -110,7 +106,7 @@ const login = async (req, res) => {
 
     const token = createAuthToken(user);
 
-    user.loginToken = token;
+    user.loginToken = hashToken(token);
 
     await user.save();
 
@@ -170,7 +166,7 @@ const googleLogin = async (req, res) => {
 
     const token = createAuthToken(user);
 
-    user.loginToken = token;
+    user.loginToken = hashToken(token);
     await user.save();
 
     const userData = await User.findById(user._id).select("-password -googleId");
@@ -179,9 +175,8 @@ const googleLogin = async (req, res) => {
       user: userData,
       token,
     });
-  } catch (error) {
-    console.error("Error in server > controllers > auth > googleLogin", error.message);
-    return ResponseHandler(res, 401, false, error.message || "Google authentication failed");
+  } catch {
+    return ResponseHandler(res, 401, false, "Google authentication failed");
   }
 };
 
@@ -260,7 +255,7 @@ const forgotPassword = async (req, res) => {
       .createHash("sha256")
       .update(resetToken)
       .digest("hex");
-    user.resetPasswordOtp = resetOtp;
+    user.resetPasswordOtp = crypto.createHash("sha256").update(resetOtp).digest("hex");
     user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
 
     await user.save();
@@ -317,7 +312,7 @@ const verifyResetOtp = async (req, res) => {
 
     const user = await User.findOne({
       email: normalizedEmail,
-      resetPasswordOtp: normalizedOtp,
+      resetPasswordOtp: crypto.createHash("sha256").update(normalizedOtp).digest("hex"),
       resetPasswordExpire: { $gt: Date.now() },
     }).select("+resetPasswordToken +resetPasswordOtp +resetPasswordExpire");
 

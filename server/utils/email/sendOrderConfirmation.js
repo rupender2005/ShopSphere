@@ -41,7 +41,7 @@ const sendOrderConfirmation = async (orderId) => {
 
     return true;
   } catch (error) {
-    console.error(`Order confirmation email failed for ${orderId}:`, error.message);
+    console.error("Order confirmation email failed:", error?.name || "Error");
     return false;
   }
 };
