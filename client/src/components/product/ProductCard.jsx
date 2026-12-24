@@ -163,7 +163,7 @@ const ProductCard = ({ data }) => {
               {data?.brand || "ShopSphere"}
             </Typography>
 
-            {data?.stock && data.stock <= 5 && (
+            {data?.stock > 0 && data.stock <= 5 && (
               <Typography variant="caption" sx={{ color: "#dc2626", fontWeight: 800 }}>
                 Only {data.stock} left
               </Typography>

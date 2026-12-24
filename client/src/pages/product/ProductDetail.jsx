@@ -39,18 +39,33 @@ const ProductDetail = () => {
   const [cartNotice, setCartNotice] = useState("");
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setQuantity(1);
+    setCartNotice("");
+
     Promise.all([
       productService.getProduct(id),
       reviewService.getProductReviews(id),
     ])
       .then(([productResponse, reviewResponse]) => {
+        if (!active) return;
         setProduct(productResponse.data);
         setReviews(
           Array.isArray(reviewResponse.data) ? reviewResponse.data : [],
         );
       })
-      .catch((requestError) => setError(requestError.message))
-      .finally(() => setLoading(false));
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   if (loading) return <Loader fullScreen />;
@@ -65,48 +80,35 @@ const ProductDetail = () => {
 
   const price = product.discountPrice ?? product.price;
 
+  const addItemToCart = async () => {
+    setBusy(true);
+    setError("");
+    setCartNotice("");
+
+    try {
+      await addToCart(product._id, quantity);
+      setCartNotice(
+        quantity === 1 ? "Added to cart." : `${quantity} items added to cart.`,
+      );
+    } catch (requestError) {
+      setError(
+        requestError.message || "Unable to add this product to your cart.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const add = async () => {
     if (!isAuthenticated) {
       setAuthOpen(true);
       return;
     }
 
-    setBusy(true);
-    setError("");
-    setCartNotice("");
-
-    try {
-      await addToCart(product._id, quantity);
-      setCartNotice(
-        quantity === 1 ? "Added to cart." : `${quantity} items added to cart.`,
-      );
-    } catch (requestError) {
-      setError(
-        requestError.message || "Unable to add this product to your cart.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    await addItemToCart();
   };
 
-  const addAfterAuthentication = async () => {
-    setBusy(true);
-    setError("");
-    setCartNotice("");
-
-    try {
-      await addToCart(product._id, quantity);
-      setCartNotice(
-        quantity === 1 ? "Added to cart." : `${quantity} items added to cart.`,
-      );
-    } catch (requestError) {
-      setError(
-        requestError.message || "Unable to add this product to your cart.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  const addAfterAuthentication = addItemToCart;
 
   const submitReview = async (event) => {
     event.preventDefault();
@@ -118,6 +120,9 @@ const ProductDetail = () => {
         comment,
       });
       setReviews((current) => [response.data, ...current]);
+      setProduct((current) =>
+        current ? { ...current, numReviews: (current.numReviews || 0) + 1 } : current,
+      );
       setComment("");
     } catch (requestError) {
       setError(requestError.message || "Unable to submit your review.");

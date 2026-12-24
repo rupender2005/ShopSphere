@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const { User } = require("../models/user.model");
+const { Cart } = require("../models/cart.model");
 const { ResponseHandler } = require("../utils/responseHandler");
 
 // Get User
@@ -165,6 +166,7 @@ const deleteUser = async (req, res) => {
     }
 
     await User.findByIdAndDelete(req.user._id);
+    await Cart.deleteOne({ user: req.user._id });
 
     return ResponseHandler(res, 200, true, "User deleted successfully");
   } catch (error) {

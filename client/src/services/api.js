@@ -28,11 +28,18 @@ api.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
+let onUnauthorized = null;
+
+export const setUnauthorizedHandler = (handler) => {
+  onUnauthorized = handler;
+};
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       removeToken();
+      onUnauthorized?.();
     }
 
     return Promise.reject(error);

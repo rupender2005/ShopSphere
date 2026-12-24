@@ -8,7 +8,9 @@ const handleServiceError = (error, serviceName, methodName) => {
 
   console.error(fallbackMessage + ":", error?.response?.status || "network error");
 
-  return new Error(message);
+  const err = new Error(message);
+  err.status = error?.response?.status;
+  return err;
 };
 
 export default handleServiceError;

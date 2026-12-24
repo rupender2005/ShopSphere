@@ -28,6 +28,7 @@ const ProductForm = ({ product, categories, onSaved }) => {
       const formData = new FormData();
       Object.entries(values).forEach(([name, value]) => {
         if (value !== "" && value !== null) formData.append(name, value);
+        else if (product && name === "discountPrice") formData.append(name, "");
       });
       files.forEach((file) => formData.append("images", file));
 

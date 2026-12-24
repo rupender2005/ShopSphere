@@ -142,9 +142,9 @@ const googleLogin = async (req, res) => {
     const payload = await verifyGoogleIdToken(credential, process.env.GOOGLE_CLIENT_ID);
     const email = payload.email.trim().toLowerCase();
 
-    let user = await User.findOne({ $or: [{ googleId: payload.sub }, { email }] }).select("+password +loginToken");
+    let user = await User.findOne({ $or: [{ googleId: payload.sub }, { email }] }).select("+password +loginToken +googleId");
 
-    if (user && !user.googleId && email !== user.email) {
+    if (user && user.googleId && user.googleId !== payload.sub) {
       return ResponseHandler(res, 409, false, "Unable to link this Google account");
     }
 
@@ -260,7 +260,13 @@ const forgotPassword = async (req, res) => {
 
     await user.save();
 
-    const resetLink = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    const clientUrl =
+      (process.env.CLIENT_URL || "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .find(Boolean)
+        ?.replace(/\/$/, "") || "http://localhost:5173";
+    const resetLink = `${clientUrl}/reset-password/${resetToken}`;
     const emailHtml = forgotHtml(resetLink, "ShopSphere", resetOtp);
 
     try {

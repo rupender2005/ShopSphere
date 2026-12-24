@@ -24,7 +24,7 @@ const createOrder = async (req, res) => {
     }
 
     for (const item of cart.items) {
-      if (!item.product) {
+      if (!item.product || !item.product.isActive) {
         return ResponseHandler(res, 404, false, "Product not found");
       }
 

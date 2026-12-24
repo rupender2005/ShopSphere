@@ -2,6 +2,15 @@ const { z } = require("zod");
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
+const nullableDiscountPrice = z.preprocess(
+  (value) => (value === "" ? null : value),
+  z.coerce
+    .number()
+    .min(0, "Discount price cannot be negative")
+    .nullable()
+    .optional(),
+);
+
 const createProductSchema = z.object({
   name: z
     .string({ required_error: "Product name is required" })
@@ -16,11 +25,7 @@ const createProductSchema = z.object({
   price: z.coerce
     .number({ required_error: "Price is required" })
     .min(0, "Price cannot be negative"),
-  discountPrice: z.coerce
-    .number()
-    .min(0, "Discount price cannot be negative")
-    .nullable()
-    .optional(),
+  discountPrice: nullableDiscountPrice,
   stock: z.coerce
     .number({ required_error: "Stock is required" })
     .int("Stock must be a whole number")
@@ -70,11 +75,7 @@ const updateProductSchema = z
       .max(5000, "Description must be at most 5000 characters")
       .optional(),
     price: z.coerce.number().min(0, "Price cannot be negative").optional(),
-    discountPrice: z.coerce
-      .number()
-      .min(0, "Discount price cannot be negative")
-      .nullable()
-      .optional(),
+    discountPrice: nullableDiscountPrice,
     stock: z.coerce
       .number()
       .int("Stock must be a whole number")

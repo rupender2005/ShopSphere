@@ -87,6 +87,10 @@ const createCategory = async (req, res) => {
       category,
     );
   } catch (error) {
+    if (error?.code === 11000) {
+      return ResponseHandler(res, 409, false, "Category already exists");
+    }
+
     return ResponseHandler(
       res,
       500,

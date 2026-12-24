@@ -5,7 +5,7 @@ const windows = new Map();
 // shortcut: process-local limits, use shared storage when deploying multiple instances.
 const rateLimit = ({ limit, windowMs }) => (req, res, next) => {
   const now = Date.now();
-  const key = `${req.baseUrl}${req.path}:${req.ip}`;
+  const key = `${req.baseUrl}${req.route?.path || req.path}:${req.ip}`;
   let entry = windows.get(key);
   if (!entry || entry.resetAt <= now) entry = { count: 0, resetAt: now + windowMs };
   if (windows.size > 10000) {

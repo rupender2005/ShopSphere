@@ -1,24 +1,24 @@
+const mongoose = require("mongoose");
 const { Review } = require("../models/review.model");
 const { Product } = require("../models/product.model");
 const { ResponseHandler } = require("../utils/responseHandler");
 
 // Update Product Rating
 const updateProductRating = async (productId) => {
-  const reviews = await Review.find({
-    product: productId,
-  });
-
-  const numReviews = reviews.length;
-
-  const totalRating = reviews.reduce((total, review) => {
-    return total + review.rating;
-  }, 0);
-
-  const rating = numReviews > 0 ? totalRating / numReviews : 0;
+  const [stats] = await Review.aggregate([
+    { $match: { product: new mongoose.Types.ObjectId(productId) } },
+    {
+      $group: {
+        _id: null,
+        numReviews: { $sum: 1 },
+        rating: { $avg: "$rating" },
+      },
+    },
+  ]);
 
   await Product.findByIdAndUpdate(productId, {
-    rating,
-    numReviews,
+    rating: stats?.rating || 0,
+    numReviews: stats?.numReviews || 0,
   });
 };
 
@@ -117,6 +117,15 @@ const createReview = async (req, res) => {
       createdReview,
     );
   } catch (error) {
+    if (error?.code === 11000) {
+      return ResponseHandler(
+        res,
+        409,
+        false,
+        "You have already reviewed this product",
+      );
+    }
+
     return ResponseHandler(
       res,
       500,

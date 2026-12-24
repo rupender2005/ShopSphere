@@ -5,7 +5,7 @@ const { Product } = require("../models/product.model");
 
 class InventoryUnavailableError extends Error {
   constructor(productName) {
-    super(`${productName} is no longer available in the requested quantity.`);
+    super(`${productName} is no longer available.`);
     this.name = "InventoryUnavailableError";
     this.code = "ORDER_INVENTORY_UNAVAILABLE";
   }
@@ -97,7 +97,7 @@ const completePaidOrder = async ({ orderId, userId, paymentId, signature }) => {
       if (!order.inventoryDeducted) {
         for (const item of order.items) {
           const result = await Product.updateOne(
-            { _id: item.product, stock: { $gte: item.quantity } },
+            { _id: item.product, isActive: true, stock: { $gte: item.quantity } },
             { $inc: { stock: -item.quantity } },
             { session },
           );

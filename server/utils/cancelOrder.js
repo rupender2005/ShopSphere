@@ -44,10 +44,17 @@ const cancelOrder = async ({ orderId, userId }) => {
         throw new Error("Payment does not match the order");
       }
       const receipt = `cancel_${order._id}_${order.razorpayRefundAttempt || 0}`;
+      const remainingAmount = Number(payment.amount) - Number(payment.amount_refunded || 0);
       const existingRefunds = await razorpay.payments.fetchMultipleRefund(order.razorpayPaymentId, { count: 100 });
-      refund = existingRefunds.items?.find((item) => item.receipt === receipt);
+      refund = existingRefunds.items?.find(
+        (item) =>
+          item.receipt === receipt ||
+          (item.status === "pending" &&
+            (Number(item.amount) === remainingAmount ||
+              Number(item.amount) === Number(payment.amount))) ||
+          (item.status === "processed" && Number(item.amount) === Number(payment.amount)),
+      );
       if (!refund) {
-        const remainingAmount = Number(payment.amount) - Number(payment.amount_refunded || 0);
         if (remainingAmount <= 0) throw new Error("Payment has already been refunded");
         refund = await razorpay.payments.refund(order.razorpayPaymentId, {
           amount: remainingAmount,

@@ -17,13 +17,18 @@ const uploadToCloudinary = (file) => {
           return reject(error);
         }
 
-        resolve(result.secure_url);
+        resolve({ url: result.secure_url, publicId: result.public_id });
       },
     );
 
     uploadStream.end(file.buffer);
   });
 };
+
+const cleanupCloudinaryImages = (publicIds) =>
+  publicIds.length
+    ? Promise.allSettled(publicIds.map((id) => cloudinary.uploader.destroy(id)))
+    : Promise.resolve();
 
 // Get All Products
 const getProducts = async (req, res) => {
@@ -187,6 +192,7 @@ const getProduct = async (req, res) => {
 
 // Create Product
 const createProduct = async (req, res) => {
+  const uploadedPublicIds = [];
   try {
     const {
       name,
@@ -226,9 +232,9 @@ const createProduct = async (req, res) => {
     const imageUrls = [];
 
     for (const file of req.files) {
-      const imageUrl = await uploadToCloudinary(file);
-
-      imageUrls.push(imageUrl);
+      const uploaded = await uploadToCloudinary(file);
+      if (uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
+      imageUrls.push(uploaded.url);
     }
 
     const product = await Product.create({
@@ -252,6 +258,7 @@ const createProduct = async (req, res) => {
       product,
     );
   } catch (error) {
+    await cleanupCloudinaryImages(uploadedPublicIds);
     return ResponseHandler(
       res,
       500,
@@ -263,6 +270,7 @@ const createProduct = async (req, res) => {
 
 // Update Product
 const updateProduct = async (req, res) => {
+  const uploadedPublicIds = [];
   try {
     const { productId } = req.params;
 
@@ -297,6 +305,14 @@ const updateProduct = async (req, res) => {
     product.price = price ?? product.price;
     product.discountPrice =
       discountPrice !== undefined ? discountPrice : product.discountPrice;
+    if (product.discountPrice != null && product.discountPrice > product.price) {
+      return ResponseHandler(
+        res,
+        400,
+        false,
+        "Discount price cannot be greater than price",
+      );
+    }
     product.stock = stock ?? product.stock;
     product.category = category ?? product.category;
     product.brand = brand ?? product.brand;
@@ -308,9 +324,9 @@ const updateProduct = async (req, res) => {
       const imageUrls = [];
 
       for (const file of req.files) {
-        const imageUrl = await uploadToCloudinary(file);
-
-        imageUrls.push(imageUrl);
+        const uploaded = await uploadToCloudinary(file);
+        if (uploaded.publicId) uploadedPublicIds.push(uploaded.publicId);
+        imageUrls.push(uploaded.url);
       }
 
       product.images = imageUrls;
@@ -328,6 +344,7 @@ const updateProduct = async (req, res) => {
       product,
     );
   } catch (error) {
+    await cleanupCloudinaryImages(uploadedPublicIds);
     return ResponseHandler(
       res,
       500,

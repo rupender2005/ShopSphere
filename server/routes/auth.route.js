@@ -51,6 +51,7 @@ router.post("/verify-reset-otp", rateLimit({ limit: 5, windowMs: 15 * 60 * 1000 
 // Reset Password
 router.put(
   "/reset-password/:token",
+  rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }),
   validate(resetPasswordParamsSchema, "params"),
   validate(resetPasswordSchema),
   resetPassword,

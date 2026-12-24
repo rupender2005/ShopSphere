@@ -2,6 +2,21 @@ const { z } = require("zod");
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
+const httpUrlSchema = (message = "Invalid URL") =>
+  z
+    .string()
+    .trim()
+    .url(message)
+    .refine((v) => {
+      try {
+        return ["http:", "https:"].includes(new URL(v).protocol);
+      } catch {
+        return false;
+      }
+    }, "URL must use http or https");
+
+const imageUrlSchema = httpUrlSchema("Invalid image URL");
+
 const createCategorySchema = z.object({
   name: z
     .string({ required_error: "Category name is required" })
@@ -14,10 +29,7 @@ const createCategorySchema = z.object({
     .max(500, "Description must be at most 500 characters")
     .optional()
     .default(""),
-  image: z
-    .string()
-    .trim()
-    .url("Invalid image URL")
+  image: imageUrlSchema
     .optional()
     .or(z.literal(""))
     .default(""),
@@ -36,10 +48,7 @@ const updateCategorySchema = z
       .trim()
       .max(500, "Description must be at most 500 characters")
       .optional(),
-    image: z
-      .string()
-      .trim()
-      .url("Invalid image URL")
+    image: imageUrlSchema
       .optional()
       .or(z.literal("")),
     isActive: z.boolean().optional(),
@@ -56,4 +65,5 @@ module.exports = {
   createCategorySchema,
   updateCategorySchema,
   categoryIdParamsSchema,
+  httpUrlSchema,
 };

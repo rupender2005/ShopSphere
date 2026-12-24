@@ -25,8 +25,17 @@ const validate = (schema, source = "body") => {
         );
       }
 
-      // Replace with parsed (coerced / cleaned) data
-      req[source] = result.data;
+      // Replace with parsed (coerced / cleaned) data. Express 5 defines req.query as a getter-only property.
+      if (source === "query") {
+        Object.defineProperty(req, "query", {
+          value: result.data,
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        });
+      } else {
+        req[source] = result.data;
+      }
       next();
     } catch (error) {
       return ResponseHandler(

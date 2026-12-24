@@ -135,53 +135,58 @@ const addToCart = async (req, res) => {
       return ResponseHandler(res, 400, false, "Product is out of stock");
     }
 
-    let cart = await Cart.findOne({
-      user: req.user._id,
-    });
-
-    if (!cart) {
-      cart = new Cart({
-        user: req.user._id,
-        items: [],
-      });
-    }
-
-    const item = cart.items.find(
-      (item) => item.product.toString() === productId,
+    await Cart.findOneAndUpdate(
+      { user: req.user._id },
+      { $setOnInsert: { user: req.user._id, items: [] } },
+      { upsert: true, new: true },
     );
 
-    if (item) {
-      const newQuantity = item.quantity + quantity;
+    const tryIncrement = () =>
+      Cart.findOneAndUpdate(
+        {
+          user: req.user._id,
+          items: {
+            $elemMatch: {
+              product: productId,
+              quantity: { $lte: product.stock - quantity },
+            },
+          },
+        },
+        { $inc: { "items.$.quantity": quantity } },
+        { new: true },
+      );
 
-      if (newQuantity > product.stock) {
-        return ResponseHandler(
-          res,
-          400,
-          false,
-          `Only ${product.stock} items available in stock`,
-        );
+    let cart = await tryIncrement();
+
+    if (!cart && quantity <= product.stock) {
+      cart = await Cart.findOneAndUpdate(
+        { user: req.user._id, "items.product": { $ne: productId } },
+        { $push: { items: { product: productId, quantity } } },
+        { new: true },
+      );
+
+      // Retry once if another request inserted the same product between our two updates.
+      if (!cart) {
+        cart = await tryIncrement();
       }
+    }
 
-      item.quantity = newQuantity;
-    } else {
-      if (quantity > product.stock) {
-        return ResponseHandler(
-          res,
-          400,
-          false,
-          `Only ${product.stock} items available in stock`,
-        );
-      }
-
-      cart.items.push({
-        product: productId,
-        quantity,
-      });
+    if (!cart) {
+      return ResponseHandler(
+        res,
+        400,
+        false,
+        `Only ${product.stock} items available in stock`,
+      );
     }
 
     cart = await recalculateCart(cart);
 
-    await cart.save();
+    // Update totals only so concurrent addToCart calls cannot overwrite each other's items array.
+    await Cart.updateOne(
+      { _id: cart._id },
+      { $set: { totalItems: cart.totalItems, totalPrice: cart.totalPrice } },
+    );
 
     await cart.populate("items.product");
 

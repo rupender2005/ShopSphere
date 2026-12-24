@@ -1,7 +1,9 @@
+const mongoose = require("mongoose");
 const { User } = require("../models/user.model");
 const { Product } = require("../models/product.model");
 const { Order } = require("../models/order.model");
 const { Category } = require("../models/category.model");
+const { Cart } = require("../models/cart.model");
 const { ResponseHandler } = require("../utils/responseHandler");
 const { cancelOrder } = require("../utils/cancelOrder");
 
@@ -22,13 +24,11 @@ const getDashboardStats = async (req, res) => {
 
     const totalOrders = await Order.countDocuments();
 
-    const deliveredOrders = await Order.find({
-      orderStatus: "Delivered",
-    });
-
-    const totalRevenue = deliveredOrders.reduce((total, order) => {
-      return total + order.totalAmount;
-    }, 0);
+    const [revenueResult] = await Order.aggregate([
+      { $match: { orderStatus: "Delivered" } },
+      { $group: { _id: null, totalRevenue: { $sum: "$totalAmount" } } },
+    ]);
+    const totalRevenue = revenueResult?.totalRevenue || 0;
 
     const pendingOrders = await Order.countDocuments({
       orderStatus: "Pending",
@@ -137,14 +137,22 @@ const updateOrderStatus = async (req, res) => {
         : ResponseHandler(res, 200, true, "Order status updated successfully", result.order);
     }
 
+    if (["Cancelled", "Delivered"].includes(order.orderStatus) && orderStatus !== order.orderStatus) {
+      return ResponseHandler(res, 400, false, `Cannot change status of a ${order.orderStatus.toLowerCase()} order`);
+    }
+
+    if (
+      order.paymentMethod === "Razorpay" &&
+      order.paymentStatus !== "Paid" &&
+      ["Confirmed", "Processing", "Shipped", "Delivered"].includes(orderStatus)
+    ) {
+      return ResponseHandler(res, 400, false, "Unpaid Razorpay order cannot move past Pending");
+    }
+
     order.orderStatus = orderStatus;
 
     if (orderStatus === "Delivered") {
       order.deliveredAt = new Date();
-    }
-
-    if (orderStatus === "Cancelled") {
-      order.cancelledAt = new Date();
     }
 
     await order.save();
@@ -180,15 +188,33 @@ const updateUserRole = async (req, res) => {
       return ResponseHandler(res, 400, false, "Invalid role");
     }
 
-    const user = await User.findById(userId);
-
-    if (!user) {
-      return ResponseHandler(res, 404, false, "User not found");
+    if (String(req.user._id) === String(userId) && role !== "Admin") {
+      return ResponseHandler(res, 400, false, "You cannot remove your own admin role");
     }
 
-    user.role = role;
-
-    await user.save();
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const user = await User.findById(userId).session(session);
+        if (!user) {
+          const err = new Error("User not found");
+          err.statusCode = 404;
+          throw err;
+        }
+        if (user.role === "Admin" && role !== "Admin") {
+          const adminCount = await User.countDocuments({ role: "Admin" }).session(session);
+          if (adminCount <= 1) {
+            const err = new Error("Cannot demote the last admin");
+            err.statusCode = 400;
+            throw err;
+          }
+        }
+        user.role = role;
+        await user.save({ session });
+      });
+    } finally {
+      await session.endSession();
+    }
 
     const updatedUser = await User.findById(userId).select(
       "-password -loginToken -resetPasswordToken -resetPasswordExpire",
@@ -202,6 +228,9 @@ const updateUserRole = async (req, res) => {
       updatedUser,
     );
   } catch (error) {
+    if (error?.statusCode) {
+      return ResponseHandler(res, error.statusCode, false, error.message);
+    }
     return ResponseHandler(
       res,
       500,
@@ -227,6 +256,7 @@ const deleteUser = async (req, res) => {
     }
 
     await User.findByIdAndDelete(userId);
+    await Cart.deleteOne({ user: userId });
 
     return ResponseHandler(res, 200, true, "User deleted successfully");
   } catch (error) {

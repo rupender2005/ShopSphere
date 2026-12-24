@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { httpUrlSchema } = require("./category.validator");
 
 const updateUserSchema = z
   .object({
@@ -13,7 +14,9 @@ const updateUserSchema = z
       .trim()
       .max(20, "Phone must be at most 20 characters")
       .optional(),
-    avatar: z.string().trim().url("Invalid avatar URL").optional().or(z.literal("")),
+    avatar: httpUrlSchema("Invalid avatar URL")
+      .optional()
+      .or(z.literal("")),
     address: z
       .object({
         street: z.string().trim().optional(),

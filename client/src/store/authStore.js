@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import authService from "../services/authService";
+import { setUnauthorizedHandler } from "../services/api";
+import useCartStore from "./cartStore";
 import { getToken, setToken, removeToken } from "../utils/storage";
 
 const useAuthStore = create((set) => ({
@@ -42,15 +44,23 @@ const useAuthStore = create((set) => ({
 
       return response;
     } catch (error) {
-      removeToken();
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isLoading: false,
-        isInitialized: true,
-        error: error.message,
-      });
+      if (error?.status === 401) {
+        removeToken();
+        set({
+          user: null,
+          token: null,
+          isAuthenticated: false,
+          isLoading: false,
+          isInitialized: true,
+          error: error.message,
+        });
+      } else {
+        set({
+          isLoading: false,
+          isInitialized: true,
+          error: error.message,
+        });
+      }
       throw error;
     }
   },
@@ -189,6 +199,7 @@ const useAuthStore = create((set) => ({
     }
 
     removeToken();
+    useCartStore.getState().reset();
 
     set({
       user: null,
@@ -202,5 +213,14 @@ const useAuthStore = create((set) => ({
   updateUser: (user) => set({ user }),
   clearError: () => set({ error: null }),
 }));
+
+setUnauthorizedHandler(() => {
+  useCartStore.getState().reset();
+  useAuthStore.setState({
+    user: null,
+    token: null,
+    isAuthenticated: false,
+  });
+});
 
 export default useAuthStore;
