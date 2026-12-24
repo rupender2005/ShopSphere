@@ -51,7 +51,7 @@ if (!process.env.MONGO_URI) {
 
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 const isShopSphereVercelDeployment = (origin) =>
   /^https:\/\/shopsphere-(?:git-[a-z0-9-]+|[a-z0-9]{6,})-rupender-singhs-projects\.vercel\.app$/i.test(
