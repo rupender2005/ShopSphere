@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
@@ -19,6 +19,12 @@ const ResetPassword = () => {
   const [localError, setLocalError] = useState(
     token ? "" : "This password reset link is missing or invalid.",
   );
+
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => navigate("/login"), 1800);
+    return () => clearTimeout(timer);
+  }, [done, navigate]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -43,7 +49,6 @@ const ResetPassword = () => {
     try {
       await resetPassword(token, password);
       setDone(true);
-      setTimeout(() => navigate("/login"), 1800);
     } catch (error) {
       setLocalError(error?.message || "Unable to reset the password.");
     }

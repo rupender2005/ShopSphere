@@ -17,6 +17,7 @@ const OrderDetail = () => {
   const navigate = useNavigate();
   const [o, setO] = useState(null),
     [loading, setLoading] = useState(true),
+    [cancelling, setCancelling] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
     orderService
@@ -33,11 +34,16 @@ const OrderDetail = () => {
       </Container>
     );
   const cancel = async () => {
+    if (!window.confirm("Cancel this order?")) return;
+    setCancelling(true);
+    setError("");
     try {
       const r = await orderService.cancelOrder(id);
       setO(r.data);
     } catch (e) {
       setError(e.message);
+    } finally {
+      setCancelling(false);
     }
   };
   return (
@@ -121,8 +127,8 @@ const OrderDetail = () => {
             />
           )}
         {!["Delivered", "Cancelled"].includes(o.orderStatus) && (
-          <Button color="error" onClick={cancel}>
-            Cancel order
+          <Button color="error" disabled={cancelling} onClick={cancel}>
+            {cancelling ? "Cancelling…" : "Cancel order"}
           </Button>
         )}
       </Stack>

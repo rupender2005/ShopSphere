@@ -49,7 +49,6 @@ const Navbar = () => {
 
   const cart = useCartStore((state) => state.cart);
   const fetchCart = useCartStore((state) => state.fetchCart);
-  const resetCart = useCartStore((state) => state.reset);
   const cartCount = cart?.totalItems || 0;
 
   useEffect(() => {
@@ -63,7 +62,6 @@ const Navbar = () => {
   const handleLogout = async () => {
     try {
       await logout();
-      resetCart();
 
       closeDrawer();
       navigate("/");

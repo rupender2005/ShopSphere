@@ -62,7 +62,7 @@ test("forgotPassword uses only the first origin from CLIENT_URL", async () => {
   const origSendMail = nodemailerConfig.transporter.sendMail;
   const origClientUrl = process.env.CLIENT_URL;
   let sentHtml = "";
-  process.env.CLIENT_URL = "https://shop.example.test/, https://preview.example.test";
+  process.env.CLIENT_URL = " , https://shop.example.test/, https://preview.example.test";
   User.findOne = () => ({
     select: async () => ({ email: "user@example.test", save: async () => {} }),
   });
@@ -119,6 +119,8 @@ test("admin order status and role guards block illegal transitions and last-admi
   const origOrderFindById = Order.findById;
   const origUserFindById = User.findById;
   const origUserCount = User.countDocuments;
+  const origStartSession = mongoose.startSession;
+  let usedSession = false;
   try {
     Order.findById = async () => ({ orderStatus: "Cancelled", paymentMethod: "COD", paymentStatus: "Pending" });
     let res = makeRes();
@@ -130,8 +132,12 @@ test("admin order status and role guards block illegal transitions and last-admi
     await updateOrderStatus({ params: { orderId: "o2" }, body: { orderStatus: "Delivered" } }, res);
     assert.equal(res.code, 400);
 
-    User.findById = async () => ({ _id: "a1", role: "Admin" });
-    User.countDocuments = async () => 1;
+    mongoose.startSession = async () => ({
+      withTransaction: async (fn) => { usedSession = true; return fn(); },
+      endSession: async () => {},
+    });
+    User.findById = () => ({ session: async () => ({ _id: "a1", role: "Admin" }) });
+    User.countDocuments = () => ({ session: async () => 1 });
     res = makeRes();
     await updateUserRole({ user: { _id: "a1" }, params: { userId: "a1" }, body: { role: "User" } }, res);
     assert.equal(res.code, 400);
@@ -139,10 +145,45 @@ test("admin order status and role guards block illegal transitions and last-admi
     res = makeRes();
     await updateUserRole({ user: { _id: "a2" }, params: { userId: "a1" }, body: { role: "User" } }, res);
     assert.equal(res.code, 400);
+    assert.equal(usedSession, true);
   } finally {
     Order.findById = origOrderFindById;
     User.findById = origUserFindById;
     User.countDocuments = origUserCount;
+    mongoose.startSession = origStartSession;
+  }
+});
+
+test("createProduct destroys uploaded Cloudinary images when Product.create fails", async () => {
+  const { Category } = require("../models/category.model");
+  const { cloudinary } = require("../config/cloudinary");
+  const { createProduct } = require("../controllers/product.controller");
+  const origCatFind = Category.findById;
+  const origCreate = Product.create;
+  const origUploadStream = cloudinary.uploader.upload_stream;
+  const origDestroy = cloudinary.uploader.destroy;
+  const destroyed = [];
+
+  Category.findById = async () => ({ _id: "c1" });
+  Product.create = async () => { throw new Error("db write failed"); };
+  cloudinary.uploader.upload_stream = (_opts, cb) => ({
+    end: () => cb(null, { secure_url: "https://cdn.test/img.png", public_id: "ShopSphere/products/img1" }),
+  });
+  cloudinary.uploader.destroy = async (id) => { destroyed.push(id); };
+
+  try {
+    const res = makeRes();
+    await createProduct({
+      body: { name: "Item", description: "A test description", price: 100, category: "c1" },
+      files: [{ buffer: Buffer.from("img") }],
+    }, res);
+    assert.equal(res.code, 500);
+    assert.deepEqual(destroyed, ["ShopSphere/products/img1"]);
+  } finally {
+    Category.findById = origCatFind;
+    Product.create = origCreate;
+    cloudinary.uploader.upload_stream = origUploadStream;
+    cloudinary.uploader.destroy = origDestroy;
   }
 });
 

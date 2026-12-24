@@ -12,6 +12,12 @@ import orderService from "../../services/orderService";
 import Loader from "../../components/common/Loader";
 import ApiError from "../../components/common/ApiError";
 
+const formatINR = (amount) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
 const OrderSuccess = () => {
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get("id");
@@ -99,10 +105,7 @@ const OrderSuccess = () => {
                   {item.name} × {item.quantity}
                 </Typography>
                 <Typography>
-                  ₹{Number(item.price * item.quantity).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {formatINR(item.price * item.quantity)}
                 </Typography>
               </Stack>
             ))}
@@ -135,10 +138,7 @@ const OrderSuccess = () => {
               Order total
             </Typography>
             <Typography variant="h6" fontWeight={800}>
-              ₹{Number(order.totalAmount).toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              {formatINR(order.totalAmount)}
             </Typography>
           </Stack>
         </Paper>
@@ -166,12 +166,7 @@ const SummaryLine = ({ label, amount, freeWhenZero = false }) => (
   <Stack direction="row" justifyContent="space-between" gap={2}>
     <Typography color="text.secondary">{label}</Typography>
     <Typography>
-      {freeWhenZero && Number(amount) === 0
-        ? "FREE"
-        : `₹${Number(amount || 0).toLocaleString("en-IN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}`}
+      {freeWhenZero && Number(amount) === 0 ? "FREE" : formatINR(amount)}
     </Typography>
   </Stack>
 );

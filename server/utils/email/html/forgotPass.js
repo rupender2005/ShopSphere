@@ -97,7 +97,7 @@ const forgotHtml = (resetLink, appName = "ShopSphere", resetOtp = "") => {
 
                       <tr>
                           <td style="background:#f8f9fa;padding:20px;text-align:center;color:#888888;font-size:13px;">
-                              &copy; ${new Date().getFullYear()}${appName}. All rights reserved.
+                              &copy; ${new Date().getFullYear()} ${appName}. All rights reserved.
                           </td>
                       </tr>
 

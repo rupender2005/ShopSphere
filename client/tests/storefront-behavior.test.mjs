@@ -38,6 +38,13 @@ before(async () => {
   initialCart = cartStore.getState();
   getProducts = products.getProducts;
   getCategories = categories.getCategories;
+  // Pre-warm Cart so the first test doesn't absorb initial Vite/MUI SSR load time.
+  cartStore.setState({ cart: { items: [], totalItems: 0, totalPrice: 0 }, fetchCart: async () => {} });
+  await render(Cart);
+  await React.act(async () => root.unmount());
+  host?.remove();
+  root = null;
+  cartStore.setState(initialCart, true);
 });
 
 async function render(Component) {

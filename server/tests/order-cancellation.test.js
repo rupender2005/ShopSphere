@@ -21,6 +21,14 @@ test("cancellation is claimed once and inventory is restored once", async () => 
   let cancelled = false;
   let restored = 0;
   let inventoryClaimed = false;
+  const orig = {
+    findOneAndUpdate: Order.findOneAndUpdate,
+    findOne: Order.findOne,
+    updateOne: Order.updateOne,
+    findById: Order.findById,
+    productUpdateOne: Product.updateOne,
+    startSession: mongoose.startSession,
+  };
   Order.findOneAndUpdate = async (filter, _update) => {
     if (cancelled) return null;
     cancelled = true;
@@ -47,6 +55,12 @@ test("cancellation is claimed once and inventory is restored once", async () => 
     assert.equal(second.status, 400);
     assert.equal(restored, 1);
   } finally {
+    Order.findOneAndUpdate = orig.findOneAndUpdate;
+    Order.findOne = orig.findOne;
+    Order.updateOne = orig.updateOne;
+    Order.findById = orig.findById;
+    Product.updateOne = orig.productUpdateOne;
+    mongoose.startSession = orig.startSession;
   }
 });
 
@@ -57,15 +71,28 @@ test("refund failure leaves a paid order uncancelled and does not restore stock"
   const saved = { _id: "paid-1", orderStatus: "Confirmed", paymentStatus: "Paid", razorpayPaymentId: "pay-test",
     totalAmount: 100, inventoryDeducted: true, items: [], save: async () => {} };
   let restored = 0;
+  const orig = {
+    findOne: Order.findOne,
+    findOneAndUpdate: Order.findOneAndUpdate,
+    productUpdateOne: Product.updateOne,
+    getRazorpay: razorpay.getRazorpay,
+  };
   Order.findOne = async () => ({ orderStatus: "Confirmed" });
   Order.findOneAndUpdate = async (_filter, update) => { saved.orderStatus = update.$set.orderStatus; return saved; };
   Product.updateOne = async () => { restored++; };
   razorpay.getRazorpay = () => ({ payments: { refund: async () => { throw new Error("test refund failure"); } } });
   const { cancelOrder } = require("../utils/cancelOrder");
-  const result = await cancelOrder({ orderId: "paid-1" });
-  assert.equal(result.status, 502);
-  assert.equal(saved.orderStatus, "Confirmed");
-  assert.equal(restored, 0);
+  try {
+    const result = await cancelOrder({ orderId: "paid-1" });
+    assert.equal(result.status, 502);
+    assert.equal(saved.orderStatus, "Confirmed");
+    assert.equal(restored, 0);
+  } finally {
+    Order.findOne = orig.findOne;
+    Order.findOneAndUpdate = orig.findOneAndUpdate;
+    Product.updateOne = orig.productUpdateOne;
+    razorpay.getRazorpay = orig.getRazorpay;
+  }
 });
 
 test("failed refunds can retry safely and repeated cancellation cannot refund twice", async () => {
@@ -79,6 +106,15 @@ test("failed refunds can retry safely and repeated cancellation cannot refund tw
   let refundCalls = 0;
   let restored = 0;
   let refundAttempt = 0;
+  const orig = {
+    findOne: Order.findOne,
+    findOneAndUpdate: Order.findOneAndUpdate,
+    updateOne: Order.updateOne,
+    findById: Order.findById,
+    productUpdateOne: Product.updateOne,
+    startSession: mongoose.startSession,
+    getRazorpay: razorpay.getRazorpay,
+  };
   Order.findOne = (filter) => filter.orderStatus
     ? { session: async () => saved }
     : Promise.resolve(saved);
@@ -103,13 +139,23 @@ test("failed refunds can retry safely and repeated cancellation cannot refund tw
     },
   } });
   const { cancelOrder } = require("../utils/cancelOrder");
-  const failed = await cancelOrder({ orderId: saved._id });
-  const first = await cancelOrder({ orderId: saved._id });
-  const second = await cancelOrder({ orderId: saved._id });
-  assert.equal(failed.status, 502);
-  assert.equal(first.order.paymentStatus, "Refunded");
-  assert.equal(second.status, 400);
-  assert.equal(refundAttempt, 1);
-  assert.equal(refundCalls, 2);
-  assert.equal(restored, 1);
+  try {
+    const failed = await cancelOrder({ orderId: saved._id });
+    const first = await cancelOrder({ orderId: saved._id });
+    const second = await cancelOrder({ orderId: saved._id });
+    assert.equal(failed.status, 502);
+    assert.equal(first.order.paymentStatus, "Refunded");
+    assert.equal(second.status, 400);
+    assert.equal(refundAttempt, 1);
+    assert.equal(refundCalls, 2);
+    assert.equal(restored, 1);
+  } finally {
+    Order.findOne = orig.findOne;
+    Order.findOneAndUpdate = orig.findOneAndUpdate;
+    Order.updateOne = orig.updateOne;
+    Order.findById = orig.findById;
+    Product.updateOne = orig.productUpdateOne;
+    mongoose.startSession = orig.startSession;
+    razorpay.getRazorpay = orig.getRazorpay;
+  }
 });
