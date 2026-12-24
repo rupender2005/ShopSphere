@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 
-let vite, dom, React, createRoot, MemoryRouter, Cart, Home, ProductPage, cartStore, products, categories;
-let root, host, initialCart, getProducts, getCategories;
+let vite, dom, React, createRoot, MemoryRouter, Cart, Home, ProductPage, authStore, cartStore, products, categories;
+let root, host, initialAuth, initialCart, getProducts, getCategories;
 
 before(async () => {
   dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -32,9 +32,11 @@ before(async () => {
   ({ default: Cart } = await vite.ssrLoadModule("/src/pages/cart/Cart.jsx"));
   ({ default: Home } = await vite.ssrLoadModule("/src/pages/Home.jsx"));
   ({ default: ProductPage } = await vite.ssrLoadModule("/src/pages/product/Products.jsx"));
+  ({ default: authStore } = await vite.ssrLoadModule("/src/store/authStore.js"));
   ({ default: cartStore } = await vite.ssrLoadModule("/src/store/cartStore.js"));
   ({ default: products } = await vite.ssrLoadModule("/src/services/productService.js"));
   ({ default: categories } = await vite.ssrLoadModule("/src/services/categoryService.js"));
+  initialAuth = authStore.getState();
   initialCart = cartStore.getState();
   getProducts = products.getProducts;
   getCategories = categories.getCategories;
@@ -65,6 +67,7 @@ afterEach(async () => {
   if (root) await React.act(async () => root.unmount());
   host?.remove();
   root = null;
+  if (authStore) authStore.setState(initialAuth, true);
   if (cartStore) cartStore.setState(initialCart, true);
   if (products) products.getProducts = getProducts;
   if (categories) categories.getCategories = getCategories;
@@ -75,7 +78,18 @@ after(async () => {
   dom?.window.close();
 });
 
+test("guest cart asks to sign in instead of calling cart API", async () => {
+  let called = false;
+  authStore.setState({ isAuthenticated: false });
+  cartStore.setState({ fetchCart: async () => { called = true; } });
+  await render(Cart);
+  assert.equal(called, false);
+  assert.match(host.textContent, /Sign in to view your cart/);
+  assert.doesNotMatch(host.textContent, /Authentication token is required/);
+});
+
 test("cart load failures show a retry and recover", async () => {
+  authStore.setState({ isAuthenticated: true });
   let attempts = 0;
   cartStore.setState({
     fetchCart: async () => {
@@ -96,6 +110,7 @@ test("cart load failures show a retry and recover", async () => {
 });
 
 test("quantity failures keep the cart visible and allow removal", async () => {
+  authStore.setState({ isAuthenticated: true });
   const product = { _id: "p1", name: "Desk lamp", price: 100, stock: 3 };
   let requested;
   cartStore.setState({

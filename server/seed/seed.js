@@ -924,10 +924,6 @@ const seedProducts = async ({ categoryMap, productImageMap }) => {
 
       const discountPrice = Math.round((price * (100 - discountPercent)) / 100);
 
-      const rating = Number((4 + (index % 10) / 10).toFixed(1));
-
-      const numReviews = 20 + index * 17;
-
       const description =
         `${name} by ${brand}. ` +
         `A premium ${category.name.toLowerCase()} ` +
@@ -966,13 +962,13 @@ const seedProducts = async ({ categoryMap, productImageMap }) => {
 
               thumbnail: images[0] || "",
 
-              rating: Math.min(rating, 5),
-
-              numReviews,
-
               isFeatured: index < 3,
 
               isActive: true,
+            },
+            $setOnInsert: {
+              rating: 0,
+              numReviews: 0,
             },
           },
 

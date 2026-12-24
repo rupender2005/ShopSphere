@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -24,21 +25,54 @@ const emptyFilters = {
   sort: "newest",
 };
 
+const readQueryState = (params) => ({
+  search: params.get("search") || "",
+  page: Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1),
+  filters: {
+    category: params.get("category") || "",
+    minPrice: params.get("minPrice") || "",
+    maxPrice: params.get("maxPrice") || "",
+    minRating: params.get("minRating") || "",
+    sort: params.get("sort") || "newest",
+  },
+});
+
 const Products = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = readQueryState(searchParams);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState(emptyFilters);
-  const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
+  const [searchInput, setSearchInput] = useState(initialQuery.search);
+  const [filters, setFilters] = useState(initialQuery.filters);
   const [filterError, setFilterError] = useState("");
-  const [page, setPage] = useState(1);
   const [total, setTotal] = useState(1);
   const [totalProducts, setTotalProducts] = useState(0);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const search = initialQuery.search;
+  const appliedFilters = initialQuery.filters;
+  const page = initialQuery.page;
+  const { category, minPrice, maxPrice, minRating, sort } = appliedFilters;
+
+  useEffect(() => {
+    setSearchInput(search);
+    setFilters({ category, minPrice, maxPrice, minRating, sort });
+  }, [category, maxPrice, minPrice, minRating, search, sort]);
+
+  const updateUrlParams = ({ nextSearch, nextFilters, nextPage }) => {
+    const next = new URLSearchParams();
+    if (nextSearch) next.set("search", nextSearch);
+    if (nextFilters.category) next.set("category", nextFilters.category);
+    if (nextFilters.minPrice) next.set("minPrice", nextFilters.minPrice);
+    if (nextFilters.maxPrice) next.set("maxPrice", nextFilters.maxPrice);
+    if (nextFilters.minRating) next.set("minRating", nextFilters.minRating);
+    if (nextFilters.sort && nextFilters.sort !== "newest") next.set("sort", nextFilters.sort);
+    if (nextPage > 1) next.set("page", String(nextPage));
+    setSearchParams(next);
+  };
 
   const loadCategories = useCallback(async () => {
     setCategoriesError("");
@@ -64,11 +98,11 @@ const Products = () => {
       try {
         const response = await productService.getProducts({
           search: search || undefined,
-          category: appliedFilters.category || undefined,
-          minPrice: appliedFilters.minPrice || undefined,
-          maxPrice: appliedFilters.maxPrice || undefined,
-          minRating: appliedFilters.minRating || undefined,
-          sort: appliedFilters.sort,
+          category: category || undefined,
+          minPrice: minPrice || undefined,
+          maxPrice: maxPrice || undefined,
+          minRating: minRating || undefined,
+          sort,
           page,
           limit: 12,
         });
@@ -90,7 +124,7 @@ const Products = () => {
     return () => {
       active = false;
     };
-  }, [appliedFilters, page, refreshKey, search]);
+  }, [category, maxPrice, minPrice, minRating, page, refreshKey, search, sort]);
 
   const updateFilter = (name) => (event) => {
     setFilters((current) => ({ ...current, [name]: event.target.value }));
@@ -113,18 +147,18 @@ const Products = () => {
     }
 
     setFilterError("");
-    setPage(1);
-    setSearch(searchInput.trim());
-    setAppliedFilters({ ...filters });
+    updateUrlParams({
+      nextSearch: searchInput.trim(),
+      nextFilters: filters,
+      nextPage: 1,
+    });
   };
 
   const clearFilters = () => {
     setFilters(emptyFilters);
-    setAppliedFilters(emptyFilters);
     setSearchInput("");
-    setSearch("");
     setFilterError("");
-    setPage(1);
+    setSearchParams(new URLSearchParams());
   };
 
   const hasFilters =
@@ -299,7 +333,13 @@ const Products = () => {
           >
             <Button
               disabled={page <= 1}
-              onClick={() => setPage((value) => value - 1)}
+              onClick={() =>
+                updateUrlParams({
+                  nextSearch: search,
+                  nextFilters: appliedFilters,
+                  nextPage: page - 1,
+                })
+              }
             >
               Previous
             </Button>
@@ -308,7 +348,13 @@ const Products = () => {
             </Typography>
             <Button
               disabled={page >= total}
-              onClick={() => setPage((value) => value + 1)}
+              onClick={() =>
+                updateUrlParams({
+                  nextSearch: search,
+                  nextFilters: appliedFilters,
+                  nextPage: page + 1,
+                })
+              }
             >
               Next
             </Button>

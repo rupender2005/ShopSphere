@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -19,6 +20,8 @@ import LoginOutlinedIcon from "@mui/icons-material/LoginOutlined";
 import useAuthStore from "../../store/authStore";
 
 const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthenticated }) => {
+  const location = useLocation();
+  const signupPath = `/signup?redirect=${encodeURIComponent(location.pathname + location.search)}`;
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -160,7 +163,8 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
               <Button
                 variant="outlined"
                 fullWidth
-                href="/signup"
+                component={Link}
+                to={signupPath}
                 onClick={handleClose}
               >
                 Create an account

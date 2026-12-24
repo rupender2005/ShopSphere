@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const { httpUrlSchema } = require("./category.validator");
+const { phoneSchema, postalCodeSchema } = require("./order.validator");
 
 const updateUserSchema = z
   .object({
@@ -9,11 +10,7 @@ const updateUserSchema = z
       .min(2, "Name must be at least 2 characters")
       .max(50, "Name must be at most 50 characters")
       .optional(),
-    phone: z
-      .string()
-      .trim()
-      .max(20, "Phone must be at most 20 characters")
-      .optional(),
+    phone: phoneSchema.optional().or(z.literal("")),
     avatar: httpUrlSchema("Invalid avatar URL")
       .optional()
       .or(z.literal("")),
@@ -22,7 +19,7 @@ const updateUserSchema = z
         street: z.string().trim().optional(),
         city: z.string().trim().optional(),
         state: z.string().trim().optional(),
-        postalCode: z.string().trim().optional(),
+        postalCode: postalCodeSchema.optional().or(z.literal("")),
         country: z.string().trim().optional(),
       })
       .optional(),

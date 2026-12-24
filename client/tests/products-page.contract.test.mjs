@@ -7,6 +7,7 @@ test("product search keeps an explicit error state and resets pagination before 
 
   assert.match(source, /const \[error, setError\] = useState\(""\)/);
   assert.match(source, /setError\(requestError\.message/);
-  assert.match(source, /setPage\(1\);\s*setSearch\(searchInput\.trim\(\)\)/);
+  assert.match(source, /useSearchParams/);
+  assert.match(source, /nextSearch:\s*searchInput\.trim\(\)[\s\S]*?nextPage:\s*1/);
   assert.doesNotMatch(source, /catch\(\(\) => setProducts\(\[\]\)\)/);
 });

@@ -2,16 +2,28 @@ const { z } = require("zod");
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
+const phoneSchema = z
+  .string({ required_error: "Phone is required" })
+  .trim()
+  .refine(
+    (v) => /^\+?[\d\s()-]+$/.test(v) && v.replace(/\D/g, "").length >= 10 && v.replace(/\D/g, "").length <= 15,
+    "Enter a valid phone number (10–15 digits)",
+  );
+
+const postalCodeSchema = z
+  .string({ required_error: "Postal code is required" })
+  .trim()
+  .refine(
+    (v) => /^(?=.*\d)[A-Za-z0-9\s-]{4,10}$/.test(v),
+    "Enter a valid postal code",
+  );
+
 const shippingAddressSchema = z.object({
   name: z
     .string({ required_error: "Name is required" })
     .trim()
     .min(2, "Name must be at least 2 characters"),
-  phone: z
-    .string({ required_error: "Phone is required" })
-    .trim()
-    .min(10, "Phone must be at least 10 characters")
-    .max(20, "Phone must be at most 20 characters"),
+  phone: phoneSchema,
   street: z
     .string({ required_error: "Street is required" })
     .trim()
@@ -24,10 +36,7 @@ const shippingAddressSchema = z.object({
     .string({ required_error: "State is required" })
     .trim()
     .min(2, "State must be at least 2 characters"),
-  postalCode: z
-    .string({ required_error: "Postal code is required" })
-    .trim()
-    .min(4, "Postal code must be at least 4 characters"),
+  postalCode: postalCodeSchema,
   country: z
     .string()
     .trim()
@@ -49,4 +58,6 @@ module.exports = {
   createOrderSchema,
   orderIdParamsSchema,
   shippingAddressSchema,
+  phoneSchema,
+  postalCodeSchema,
 };

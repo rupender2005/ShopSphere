@@ -12,18 +12,41 @@ import {
 } from "@mui/material";
 import { Add, Delete, Remove } from "@mui/icons-material";
 import useCartStore from "../../store/cartStore";
+import useAuthStore from "../../store/authStore";
 import Loader from "../../components/common/Loader";
 import SafeImage from "../../components/common/SafeImage";
 import ApiError from "../../components/common/ApiError";
 
 const Cart = () => {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const { cart, isLoading, error, fetchCart, updateCartItem, removeFromCart } =
     useCartStore();
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetchCart().catch(() => {});
-  }, [fetchCart]);
+    if (isAuthenticated) fetchCart().catch(() => {});
+  }, [fetchCart, isAuthenticated]);
+
+  if (!isAuthenticated) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 10, textAlign: "center" }}>
+        <Typography variant="h4" fontWeight={800}>
+          Sign in to view your cart
+        </Typography>
+        <Typography color="text.secondary" my={2}>
+          Your saved items will appear here once you sign in.
+        </Typography>
+        <Stack direction="row" spacing={1.5} justifyContent="center">
+          <Button component={Link} to="/login?redirect=/cart" variant="contained">
+            Sign in
+          </Button>
+          <Button component={Link} to="/signup?redirect=/cart" variant="outlined">
+            Create account
+          </Button>
+        </Stack>
+      </Container>
+    );
+  }
 
   // Store actions record failures for the page to display.
   const runAction = async (action) => {

@@ -198,6 +198,36 @@ test("URL schemas reject javascript: and data: URLs and allow https and empty", 
   assert.equal(createCategorySchema.safeParse({ name: "Test", image: "https://example.test/c.png" }).success, true);
 });
 
+test("profile and order schemas reject invalid phone numbers and postal codes", () => {
+  const { shippingAddressSchema } = require("../validators/order.validator");
+  assert.equal(updateUserSchema.safeParse({ phone: "not-a-phone" }).success, false);
+  assert.equal(updateUserSchema.safeParse({ address: { postalCode: "ABCDEF" } }).success, false);
+  assert.equal(updateUserSchema.safeParse({ phone: "+91 98765 43210", address: { postalCode: "110001" } }).success, true);
+  assert.equal(updateUserSchema.safeParse({ phone: "", address: { postalCode: "" } }).success, true);
+  assert.equal(
+    shippingAddressSchema.safeParse({
+      name: "Test User",
+      phone: "not-a-phone",
+      street: "123 Main St",
+      city: "Delhi",
+      state: "DL",
+      postalCode: "ABCDEF",
+    }).success,
+    false,
+  );
+  assert.equal(
+    shippingAddressSchema.safeParse({
+      name: "Test User",
+      phone: "9876543210",
+      street: "123 Main St",
+      city: "Delhi",
+      state: "DL",
+      postalCode: "110001",
+    }).success,
+    true,
+  );
+});
+
 test("reset-password route rate limit shares one bucket across different tokens", () => {
   const rateLimit = require("../middleware/rateLimit.middleware");
   const layer = authRouter.stack.find((entry) => entry.route?.path === "/reset-password/:token");

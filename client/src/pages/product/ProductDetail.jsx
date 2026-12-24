@@ -186,12 +186,16 @@ const ProductDetail = () => {
 
             <Stack direction="row" spacing={1} alignItems="center">
               <Rating
-                value={Number(product.rating || 0)}
+                value={
+                  reviews.length
+                    ? reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length
+                    : 0
+                }
                 precision={0.5}
                 readOnly
               />
               <Typography variant="body2" color="text.secondary">
-                ({product.numReviews || reviews.length} reviews)
+                ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
               </Typography>
             </Stack>
 
