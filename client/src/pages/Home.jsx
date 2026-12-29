@@ -12,8 +12,8 @@ import {
 import productService from "../services/productService";
 import categoryService from "../services/categoryService";
 import ProductCard from "../components/product/ProductCard";
+import ProductGridSkeleton from "../components/product/ProductGridSkeleton";
 import CategoryCard from "../components/category/CategoryCard";
-import Loader from "../components/common/Loader";
 import ApiError from "../components/common/ApiError";
 
 const Home = () => {
@@ -75,8 +75,12 @@ const Home = () => {
             component={Link}
             to="/products"
             variant="contained"
-            color="secondary"
             size="large"
+            sx={{
+              bgcolor: "#fff",
+              color: "primary.main",
+              "&:hover": { bgcolor: "grey.100" },
+            }}
           >
             Shop products
           </Button>
@@ -152,6 +156,15 @@ const Home = () => {
                   />
                 ))}
               </Box>
+              {categories.length > 5 && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                  +{categories.length - 5} more {categories.length - 5 === 1 ? "category" : "categories"} available in{" "}
+                  <Link to="/products" style={{ textDecoration: "underline", fontWeight: 600 }}>
+                    all products
+                  </Link>
+                  .
+                </Typography>
+              )}
             </Box>
           )}
 
@@ -199,7 +212,15 @@ const Home = () => {
             {productsError ? (
               <ApiError message={productsError} onRetry={loadProducts} />
             ) : loading ? (
-              <Loader />
+              <ProductGridSkeleton
+                count={8}
+                gridTemplateColumns={{
+                  xs: "repeat(1, minmax(0, 1fr))",
+                  sm: "repeat(2, minmax(0, 1fr))",
+                  md: "repeat(3, minmax(0, 1fr))",
+                  lg: "repeat(4, minmax(0, 1fr))",
+                }}
+              />
             ) : products.length === 0 ? (
               <Card
                 elevation={0}

@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 
 import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
+import Fade from "@mui/material/Fade";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
@@ -112,27 +112,24 @@ const AdminNavbar = ({ onMenuClick }) => {
 
         {/* Page title */}
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Typography variant="h6" fontWeight={700} noWrap>
-              {currentPage.title}
-            </Typography>
+          <Fade key={location.pathname} in timeout={200}>
+            <Box>
+              <Typography variant="h6" fontWeight={700} noWrap>
+                {currentPage.title}
+              </Typography>
 
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{
-                display: { xs: "none", sm: "block" },
-              }}
-              noWrap
-            >
-              {currentPage.subtitle}
-            </Typography>
-          </motion.div>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{
+                  display: { xs: "none", sm: "block" },
+                }}
+                noWrap
+              >
+                {currentPage.subtitle}
+              </Typography>
+            </Box>
+          </Fade>
         </Box>
 
         {/* Admin information */}

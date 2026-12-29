@@ -1,6 +1,16 @@
 const { Cart } = require("../models/cart.model");
 const { Product } = require("../models/product.model");
 const { ResponseHandler } = require("../utils/responseHandler");
+const { calculateOrderPricing } = require("../utils/orderPricing");
+
+const serializeCart = (cart, extra = {}) => {
+  const data = typeof cart.toObject === "function" ? cart.toObject() : cart;
+  return {
+    ...data,
+    pricing: calculateOrderPricing(data.totalPrice),
+    ...extra,
+  };
+};
 
 // Recalculate Cart
 const recalculateCart = async (cart, adjustments = []) => {
@@ -71,11 +81,11 @@ const getCart = async (req, res) => {
     });
 
     if (!cart) {
-      return ResponseHandler(res, 200, true, "Cart is empty", {
+      return ResponseHandler(res, 200, true, "Cart is empty", serializeCart({
         items: [],
         totalItems: 0,
         totalPrice: 0,
-      });
+      }));
     }
 
     const adjustments = [];
@@ -85,10 +95,13 @@ const getCart = async (req, res) => {
 
     await cart.populate("items.product");
 
-    return ResponseHandler(res, 200, true, "Cart fetched successfully", {
-      ...cart.toObject(),
-      adjustments,
-    });
+    return ResponseHandler(
+      res,
+      200,
+      true,
+      "Cart fetched successfully",
+      serializeCart(cart, { adjustments }),
+    );
   } catch (error) {
     return ResponseHandler(
       res,
@@ -190,7 +203,7 @@ const addToCart = async (req, res) => {
 
     await cart.populate("items.product");
 
-    return ResponseHandler(res, 200, true, "Item added to cart", cart);
+    return ResponseHandler(res, 200, true, "Item added to cart", serializeCart(cart));
   } catch (error) {
     return ResponseHandler(
       res,
@@ -266,7 +279,7 @@ const updateCart = async (req, res) => {
 
     await cart.populate("items.product");
 
-    return ResponseHandler(res, 200, true, "Cart updated successfully", cart);
+    return ResponseHandler(res, 200, true, "Cart updated successfully", serializeCart(cart));
   } catch (error) {
     return ResponseHandler(
       res,
@@ -312,7 +325,7 @@ const removeFromCart = async (req, res) => {
 
     await cart.populate("items.product");
 
-    return ResponseHandler(res, 200, true, "Item removed from cart", cart);
+    return ResponseHandler(res, 200, true, "Item removed from cart", serializeCart(cart));
   } catch (error) {
     return ResponseHandler(
       res,
@@ -340,7 +353,7 @@ const clearCart = async (req, res) => {
 
     await cart.save();
 
-    return ResponseHandler(res, 200, true, "Cart cleared successfully", cart);
+    return ResponseHandler(res, 200, true, "Cart cleared successfully", serializeCart(cart));
   } catch (error) {
     return ResponseHandler(
       res,

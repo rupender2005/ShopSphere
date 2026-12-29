@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import useAuthStore from "../../store/authStore";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
+import PasswordField from "../../components/common/PasswordField";
 import safeRedirect from "../../utils/safeRedirect";
 
 const Login = () => {
@@ -22,7 +23,12 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [googleError, setGoogleError] = useState("");
-  const redirect = safeRedirect(loc.state?.from?.pathname || new URLSearchParams(loc.search).get("redirect"));
+  const from = loc.state?.from;
+  const redirect = safeRedirect(
+    from
+      ? `${from.pathname || ""}${from.search || ""}${from.hash || ""}`
+      : new URLSearchParams(loc.search).get("redirect"),
+  );
 
   useEffect(() => {
     if (isAuthenticated) nav(redirect, { replace: true });
@@ -76,9 +82,8 @@ const Login = () => {
                 required
                 fullWidth
               />
-              <TextField
+              <PasswordField
                 label="Password"
-                type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"

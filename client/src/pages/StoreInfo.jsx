@@ -35,8 +35,7 @@ const pages = {
 const StoreInfo = () => {
   const { topic } = useParams();
   const page = pages[topic];
-  const supportEmail =
-    import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "rupenders546@gmail.com";
+  const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "";
 
   if (!page && topic !== "contact") {
     return (

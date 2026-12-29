@@ -11,12 +11,8 @@ import {
 import orderService from "../../services/orderService";
 import Loader from "../../components/common/Loader";
 import ApiError from "../../components/common/ApiError";
-
-const formatINR = (amount) =>
-  `₹${Number(amount || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+import CopyOrderIdButton from "../../components/common/CopyOrderIdButton";
+import { formatINR } from "../../utils/format";
 
 const OrderSuccess = () => {
   const [searchParams] = useSearchParams();
@@ -80,12 +76,16 @@ const OrderSuccess = () => {
           <Stack
             direction={{ xs: "column", sm: "row" }}
             justifyContent="space-between"
+            alignItems={{ xs: "flex-start", sm: "center" }}
             gap={1}
             sx={{ mb: 2 }}
           >
-            <Typography variant="h6" fontWeight={800}>
-              Order #{order._id.slice(-8)}
-            </Typography>
+            <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+              <Typography variant="h6" fontWeight={800}>
+                Order #{order._id.slice(-8)}
+              </Typography>
+              <CopyOrderIdButton orderId={order._id} />
+            </Stack>
             <Typography color="text.secondary">
               {order.paymentMethod === "COD" && order.paymentStatus === "Pending"
                 ? "Cash on Delivery — pay when it arrives"

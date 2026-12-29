@@ -16,6 +16,7 @@ import useAuthStore from "../../store/authStore";
 import Loader from "../../components/common/Loader";
 import SafeImage from "../../components/common/SafeImage";
 import ApiError from "../../components/common/ApiError";
+import { formatINR } from "../../utils/format";
 
 const Cart = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -99,6 +100,11 @@ const Cart = () => {
     );
   }
 
+  const subtotal = Number(cart.pricing?.subtotal ?? cart.totalPrice) || 0;
+  const freeShippingThreshold = Number(cart.pricing?.freeShippingThreshold) || 0;
+  const remainingForFreeShipping =
+    freeShippingThreshold > 0 ? Math.max(0, freeShippingThreshold - subtotal) : 0;
+
   return (
     <Container maxWidth="lg" sx={{ py: 6 }} aria-busy={isLoading}>
       <Typography variant="h3" fontWeight={800} mb={4}>
@@ -120,51 +126,74 @@ const Cart = () => {
         gap: 5,
       }}>
         <Box>
-          {cart.items.map((item) => (
-            <Box key={item.product._id} sx={{
-              display: "flex",
-              gap: 2,
-              alignItems: "center",
-              py: 2,
-              borderBottom: "1px solid",
-              borderColor: "divider",
-            }}>
-              <SafeImage
-                src={item.product.thumbnail || item.product.images?.[0]}
-                alt={`${item.product.name} product`}
-                sx={{ width: { xs: 70, sm: 100 }, height: { xs: 70, sm: 100 }, objectFit: "cover", borderRadius: 2 }}
-              />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography component={Link} to={`/products/${item.product._id}`} fontWeight={700}>
-                  {item.product.name}
-                </Typography>
-                <Typography color="text.secondary">
-                  ₹{Number(item.product.discountPrice ?? item.product.price).toFixed(2)}
-                </Typography>
-                <Stack direction="row" alignItems="center" gap={1} mt={1}>
-                  <IconButton size="small" aria-label={`Decrease quantity of ${item.product.name}`}
-                    disabled={isLoading || item.quantity <= 1}
-                    onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity - 1))}>
-                    <Remove />
-                  </IconButton>
-                  <Typography>{item.quantity}</Typography>
-                  <IconButton size="small" aria-label={`Increase quantity of ${item.product.name}`}
-                    disabled={isLoading || item.quantity >= item.product.stock}
-                    onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity + 1))}>
-                    <Add />
-                  </IconButton>
-                </Stack>
+          {cart.items.map((item) => {
+            const unitPrice = Number(item.product.discountPrice ?? item.product.price) || 0;
+            return (
+              <Box key={item.product._id} sx={{
+                display: "flex",
+                gap: 2,
+                alignItems: "center",
+                py: 2,
+                borderBottom: "1px solid",
+                borderColor: "divider",
+              }}>
+                <SafeImage
+                  src={item.product.thumbnail || item.product.images?.[0]}
+                  alt={`${item.product.name} product`}
+                  sx={{ width: { xs: 70, sm: 100 }, height: { xs: 70, sm: 100 }, objectFit: "cover", borderRadius: 2 }}
+                />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography
+                    component={Link}
+                    to={`/products/${item.product._id}`}
+                    fontWeight={700}
+                    sx={{ "&:hover": { textDecoration: "underline" } }}
+                  >
+                    {item.product.name}
+                  </Typography>
+                  <Typography color="text.secondary" variant="body2">
+                    {formatINR(unitPrice)} each
+                  </Typography>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} mt={1} flexWrap="wrap">
+                    <Stack direction="row" alignItems="center" gap={1}>
+                      <IconButton size="small" aria-label={`Decrease quantity of ${item.product.name}`}
+                        disabled={isLoading || item.quantity <= 1}
+                        onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity - 1))}>
+                        <Remove />
+                      </IconButton>
+                      <Typography>{item.quantity}</Typography>
+                      <IconButton size="small" aria-label={`Increase quantity of ${item.product.name}`}
+                        disabled={isLoading || item.quantity >= item.product.stock}
+                        onClick={() => runAction(() => updateCartItem(item.product._id, item.quantity + 1))}>
+                        <Add />
+                      </IconButton>
+                    </Stack>
+                    <Typography fontWeight={700}>
+                      {formatINR(unitPrice * item.quantity)}
+                    </Typography>
+                  </Stack>
+                </Box>
+                <IconButton color="error" disabled={isLoading}
+                  aria-label={`Remove ${item.product.name} from cart`}
+                  onClick={() => runAction(() => removeFromCart(item.product._id))}>
+                  <Delete />
+                </IconButton>
               </Box>
-              <IconButton color="error" disabled={isLoading}
-                aria-label={`Remove ${item.product.name} from cart`}
-                onClick={() => runAction(() => removeFromCart(item.product._id))}>
-                <Delete />
-              </IconButton>
-            </Box>
-          ))}
+            );
+          })}
         </Box>
-        <Box sx={{ p: 3, bgcolor: "background.paper", borderRadius: 3, boxShadow: 1, height: "fit-content" }}>
+        <Box sx={{ p: 3, bgcolor: "background.paper", borderRadius: 3, border: "1px solid", borderColor: "divider", boxShadow: 1, height: "fit-content" }}>
           <Typography variant="h6" fontWeight={800}>Summary</Typography>
+          {freeShippingThreshold > 0 && (
+            <Alert
+              severity={remainingForFreeShipping === 0 ? "success" : "info"}
+              sx={{ mt: 2 }}
+            >
+              {remainingForFreeShipping === 0
+                ? "You’ve unlocked free delivery!"
+                : `Add ${formatINR(remainingForFreeShipping)} more for free delivery.`}
+            </Alert>
+          )}
           <Stack direction="row" justifyContent="space-between" my={2}>
             <Typography>Items</Typography>
             <Typography>{cart.totalItems}</Typography>
@@ -172,10 +201,13 @@ const Cart = () => {
           <Divider />
           <Stack direction="row" justifyContent="space-between" my={2}>
             <Typography variant="h6">Subtotal</Typography>
-            <Typography variant="h6">₹{Number(cart.totalPrice || 0).toFixed(2)}</Typography>
+            <Typography variant="h6">{formatINR(subtotal)}</Typography>
           </Stack>
           <Button fullWidth variant="contained" disabled={isLoading} onClick={() => navigate("/checkout")}>
             Checkout
+          </Button>
+          <Button component={Link} to="/products" fullWidth sx={{ mt: 1 }}>
+            Continue shopping
           </Button>
         </Box>
       </Box>

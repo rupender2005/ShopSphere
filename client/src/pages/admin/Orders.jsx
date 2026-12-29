@@ -12,6 +12,7 @@ import {
 import adminService from "../../services/adminService";
 import Loader from "../../components/common/Loader";
 import ApiError from "../../components/common/ApiError";
+import { formatINR } from "../../utils/format";
 
 const statuses = [
   "Pending",
@@ -53,8 +54,21 @@ const Orders = () => {
     setError("");
     setSuccess("");
     try {
-      await adminService.updateOrderStatus(orderId, status);
-      await load();
+      const response = await adminService.updateOrderStatus(orderId, status);
+      const updated = response?.data;
+      setOrders((current) =>
+        current.map((order) =>
+          order._id === orderId
+            ? {
+                ...order,
+                orderStatus: updated?.orderStatus || status,
+                paymentStatus: updated?.paymentStatus ?? order.paymentStatus,
+                deliveredAt: updated?.deliveredAt ?? order.deliveredAt,
+                cancelledAt: updated?.cancelledAt ?? order.cancelledAt,
+              }
+            : order,
+        ),
+      );
       setSuccess(`Order #${orderId.slice(-8)} updated to ${status}.`);
     } catch (requestError) {
       setError(requestError.message || "Unable to update this order.");
@@ -102,7 +116,7 @@ const Orders = () => {
                   {order.user?.name || "Customer"} · {order.user?.email || ""}
                 </Typography>
                 <Typography mt={1}>
-                  ₹{Number(order.totalAmount).toFixed(2)} ·{" "}
+                  {formatINR(order.totalAmount)} ·{" "}
                   {new Date(order.createdAt).toLocaleDateString()}
                 </Typography>
               </Box>

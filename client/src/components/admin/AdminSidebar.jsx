@@ -1,5 +1,4 @@
 import { NavLink } from "react-router-dom";
-import { motion } from "framer-motion";
 
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
@@ -195,26 +194,16 @@ const AdminSidebar = ({ isOpen, onClose }) => {
         ModalProps={{
           keepMounted: true,
         }}
-        PaperProps={{
-          sx: {
-            width: DRAWER_WIDTH,
-            overflowX: "hidden",
+        slotProps={{
+          paper: {
+            sx: {
+              width: DRAWER_WIDTH,
+              overflowX: "hidden",
+            },
           },
         }}
       >
-        <motion.div
-          initial={{ x: -30, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{
-            duration: 0.2,
-            ease: "easeOut",
-          }}
-          style={{
-            height: "100%",
-          }}
-        >
-          {drawerContent}
-        </motion.div>
+        {drawerContent}
       </Drawer>
     </>
   );

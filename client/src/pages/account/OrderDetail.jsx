@@ -12,35 +12,59 @@ import {
 import orderService from "../../services/orderService";
 import Loader from "../../components/common/Loader";
 import PaymentButton from "../../components/checkout/PaymentButton";
+import ApiError from "../../components/common/ApiError";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import CopyOrderIdButton from "../../components/common/CopyOrderIdButton";
+import SafeImage from "../../components/common/SafeImage";
+import { formatINR } from "../../utils/format";
 const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [o, setO] = useState(null),
     [loading, setLoading] = useState(true),
     [cancelling, setCancelling] = useState(false),
-    [error, setError] = useState("");
+    [confirmCancelOpen, setConfirmCancelOpen] = useState(false),
+    [error, setError] = useState(""),
+    [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setO(null);
     orderService
       .getOrder(id)
-      .then((r) => setO(r.data))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .then((r) => {
+        if (active) setO(r.data);
+      })
+      .catch((e) => {
+        if (active) setError(e.message || "Unable to load this order.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
   if (loading) return <Loader fullScreen />;
   if (!o)
     return (
       <Container sx={{ py: 8 }}>
-        <Alert severity="error">{error || "Order not found"}</Alert>
+        <ApiError
+          message={error || "Order not found"}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
       </Container>
     );
   const cancel = async () => {
-    if (!window.confirm("Cancel this order?")) return;
     setCancelling(true);
     setError("");
     try {
       const r = await orderService.cancelOrder(id);
       setO(r.data);
+      setConfirmCancelOpen(false);
     } catch (e) {
+      setConfirmCancelOpen(false);
       setError(e.message);
     } finally {
       setCancelling(false);
@@ -48,11 +72,19 @@ const OrderDetail = () => {
   };
   return (
     <Container maxWidth="md" sx={{ py: 6 }}>
-      <Stack direction="row" justifyContent="space-between">
-        <Typography variant="h4" fontWeight={800}>
-          Order #{o._id.slice(-8)}
-        </Typography>
-        <Typography>{o.orderStatus}</Typography>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        alignItems={{ xs: "flex-start", sm: "center" }}
+        gap={1}
+      >
+        <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+          <Typography variant="h4" fontWeight={800}>
+            Order #{o._id.slice(-8)}
+          </Typography>
+          <CopyOrderIdButton orderId={o._id} />
+        </Stack>
+        <Typography fontWeight={600}>{o.orderStatus}</Typography>
       </Stack>
       <Typography color="text.secondary" my={1}>
         {new Date(o.createdAt).toLocaleString()}
@@ -66,37 +98,54 @@ const OrderDetail = () => {
           key={i.product?._id || i.name}
           direction="row"
           justifyContent="space-between"
+          alignItems="center"
+          gap={2}
           sx={{ py: 2 }}
         >
-          <Typography>
-            {i.name} × {i.quantity}
-          </Typography>
-          <Typography>₹{Number(i.price * i.quantity).toFixed(2)}</Typography>
+          <Stack direction="row" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
+            <SafeImage
+              src={i.product?.thumbnail || i.image}
+              alt={`${i.name} product`}
+              sx={{
+                width: 56,
+                height: 56,
+                flexShrink: 0,
+                objectFit: "cover",
+                borderRadius: 1.5,
+                border: "1px solid",
+                borderColor: "divider",
+              }}
+            />
+            <Typography>
+              {i.name} × {i.quantity}
+            </Typography>
+          </Stack>
+          <Typography fontWeight={600}>{formatINR(i.price * i.quantity)}</Typography>
         </Stack>
       ))}
       <Divider sx={{ my: 2 }} />
       <Typography>
-        Items subtotal: ₹{Number(o.subtotal).toFixed(2)}
+        Items subtotal: {formatINR(o.subtotal)}
       </Typography>
       <Typography>
-        Marketplace fee: ₹{Number(o.marketplaceFee || 0).toFixed(2)}
+        Marketplace fee: {formatINR(o.marketplaceFee || 0)}
       </Typography>
       <Typography>
         Delivery: {Number(o.shippingFee) === 0
           ? "FREE"
-          : `₹${Number(o.shippingFee).toFixed(2)}`}
+          : formatINR(o.shippingFee)}
       </Typography>
       {Number(o.codFee) > 0 && (
         <Typography>
-          Cash on Delivery fee: ₹{Number(o.codFee).toFixed(2)}
+          Cash on Delivery fee: {formatINR(o.codFee)}
         </Typography>
       )}
       <Typography>
-        {o.taxIncluded ? "GST included in item prices" : "Tax"}: ₹
-        {Number(o.tax).toFixed(2)}
+        {o.taxIncluded ? "GST included in item prices" : "Tax"}:{" "}
+        {formatINR(o.tax)}
       </Typography>
       <Typography variant="h5" fontWeight={800} mt={2}>
-        Total: ₹{Number(o.totalAmount).toFixed(2)}
+        Total: {formatINR(o.totalAmount)}
       </Typography>
       <Paper sx={{ p: 3, mt: 4 }}>
         <Typography fontWeight={800}>Shipping to</Typography>
@@ -127,11 +176,25 @@ const OrderDetail = () => {
             />
           )}
         {!["Delivered", "Cancelled"].includes(o.orderStatus) && (
-          <Button color="error" disabled={cancelling} onClick={cancel}>
+          <Button color="error" disabled={cancelling} onClick={() => setConfirmCancelOpen(true)}>
             {cancelling ? "Cancelling…" : "Cancel order"}
           </Button>
         )}
       </Stack>
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        title={`Cancel order #${o._id.slice(-8)}?`}
+        message={
+          o.paymentMethod === "Razorpay" && o.paymentStatus === "Paid"
+            ? "ShopSphere will request a refund for your paid Razorpay order when the cancellation is accepted."
+            : "This order will be cancelled and cannot be reopened."
+        }
+        confirmLabel="Cancel order"
+        busy={cancelling}
+        onConfirm={cancel}
+        onClose={() => setConfirmCancelOpen(false)}
+      />
     </Container>
   );
 };

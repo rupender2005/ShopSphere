@@ -37,19 +37,9 @@ const removeFromCart = async (productId) => {
   }
 };
 
-const clearCart = async () => {
-  try {
-    const response = await api.delete("/cart");
-    return response.data;
-  } catch (error) {
-    throw handleServiceError(error, "cartService", "clearCart");
-  }
-};
-
 export default {
   getCart,
   addToCart,
   updateCart,
   removeFromCart,
-  clearCart,
 };

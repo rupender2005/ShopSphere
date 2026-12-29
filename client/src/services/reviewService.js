@@ -22,27 +22,7 @@ const createReview = async (productId, reviewData) => {
   }
 };
 
-const updateReview = async (reviewId, reviewData) => {
-  try {
-    const response = await api.put(`/reviews/${reviewId}`, reviewData);
-    return response.data;
-  } catch (error) {
-    throw handleServiceError(error, "reviewService", "updateReview");
-  }
-};
-
-const deleteReview = async (reviewId) => {
-  try {
-    const response = await api.delete(`/reviews/${reviewId}`);
-    return response.data;
-  } catch (error) {
-    throw handleServiceError(error, "reviewService", "deleteReview");
-  }
-};
-
 export default {
   getProductReviews,
   createReview,
-  updateReview,
-  deleteReview,
 };

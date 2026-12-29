@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
   Box,
   Button,
   Container,
   Paper,
+  Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import userService from "../../services/userService";
 import useAuthStore from "../../store/authStore";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const Profile = () => {
   const user = useAuthStore((state) => state.user);
@@ -28,6 +30,8 @@ const Profile = () => {
     country: "India",
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -86,23 +90,44 @@ const Profile = () => {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm("Delete your account permanently?")) return;
-
+    setIsDeleting(true);
+    setError("");
     try {
       await userService.deleteUser();
       await logout();
       navigate("/", { replace: true });
     } catch (serviceError) {
+      setConfirmDeleteOpen(false);
       setError(serviceError.message || "Failed to delete account");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
     <Container maxWidth="md" sx={{ py: 6 }}>
       <Paper sx={{ p: { xs: 3, sm: 5 } }}>
-        <Typography variant="h4" fontWeight={800} mb={3}>
-          My profile
-        </Typography>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", sm: "center" }}
+          gap={2}
+          mb={3}
+        >
+          <Box>
+            <Typography variant="h4" fontWeight={800}>
+              My profile
+            </Typography>
+            {user?.email && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {user.email}
+              </Typography>
+            )}
+          </Box>
+          <Button component={Link} to="/orders" variant="outlined">
+            My orders
+          </Button>
+        </Stack>
 
         {message && (
           <Alert severity="success" sx={{ mb: 2 }}>
@@ -179,10 +204,20 @@ const Profile = () => {
           </Button>
         </Box>
 
-        <Button color="error" onClick={handleDelete} sx={{ mt: 3 }}>
+        <Button color="error" onClick={() => setConfirmDeleteOpen(true)} sx={{ mt: 3 }}>
           Delete account
         </Button>
       </Paper>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete your account?"
+        message="This permanently removes your ShopSphere account and saved cart. This action cannot be undone."
+        confirmLabel="Delete account"
+        busy={isDeleting}
+        onConfirm={handleDelete}
+        onClose={() => setConfirmDeleteOpen(false)}
+      />
     </Container>
   );
 };

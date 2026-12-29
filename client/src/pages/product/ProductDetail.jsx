@@ -4,13 +4,13 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Container,
   Divider,
   IconButton,
   Rating,
   Snackbar,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import { Add, Remove, ShoppingCart } from "@mui/icons-material";
@@ -20,21 +20,24 @@ import useCartStore from "../../store/cartStore";
 import useAuthStore from "../../store/authStore";
 import AuthRequiredDialog from "../../components/common/AuthRequiredDialog";
 import Loader from "../../components/common/Loader";
+import ProductReviews from "../../components/product/ProductReviews";
 import SafeImage from "../../components/common/SafeImage";
+import { formatINR } from "../../utils/format";
 
 const ProductDetail = () => {
   const { id } = useParams();
   const addToCart = useCartStore((state) => state.addToCart);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
 
   const [product, setProduct] = useState(null);
   const [reviews, setReviews] = useState([]);
+  const [reviewsError, setReviewsError] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [cartNotice, setCartNotice] = useState("");
 
@@ -42,22 +45,35 @@ const ProductDetail = () => {
     let active = true;
     setLoading(true);
     setError("");
+    setReviewsError("");
+    setProduct(null);
+    setReviews([]);
     setQuantity(1);
+    setSelectedImageIndex(0);
     setCartNotice("");
 
-    Promise.all([
+    Promise.allSettled([
       productService.getProduct(id),
       reviewService.getProductReviews(id),
     ])
-      .then(([productResponse, reviewResponse]) => {
+      .then(([productResult, reviewResult]) => {
         if (!active) return;
-        setProduct(productResponse.data);
-        setReviews(
-          Array.isArray(reviewResponse.data) ? reviewResponse.data : [],
-        );
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
+
+        if (productResult.status === "fulfilled") {
+          setProduct(productResult.value.data);
+        } else {
+          setError(productResult.reason?.message || "Unable to load product.");
+        }
+
+        if (reviewResult.status === "fulfilled") {
+          setReviews(
+            Array.isArray(reviewResult.value.data) ? reviewResult.value.data : [],
+          );
+        } else {
+          setReviewsError(
+            reviewResult.reason?.message || "Unable to load reviews.",
+          );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -79,6 +95,37 @@ const ProductDetail = () => {
   }
 
   const price = product.discountPrice ?? product.price;
+  const hasDiscount =
+    product.discountPrice != null &&
+    Number(product.discountPrice) < Number(product.price);
+  const galleryItems = [];
+  const seenImages = new Set();
+  (product.images || []).forEach((src, index) => {
+    if (src && !seenImages.has(src)) {
+      seenImages.add(src);
+      galleryItems.push({ src, imageNumber: index + 1 });
+    }
+  });
+  if (product.thumbnail && !seenImages.has(product.thumbnail)) {
+    galleryItems.unshift({ src: product.thumbnail, imageNumber: null });
+  }
+  const activeGalleryItem = galleryItems[selectedImageIndex] || galleryItems[0] || { src: "", imageNumber: null };
+  const activeImage = activeGalleryItem.src;
+  const activeCredit =
+    activeGalleryItem.imageNumber != null
+      ? product.imageAttributions?.find(
+          (credit) => credit.imageNumber === activeGalleryItem.imageNumber,
+        )
+      : null;
+  const stockCount = Number(product.stock || 0);
+  const stockLabel =
+    stockCount <= 0
+      ? "Out of stock"
+      : stockCount <= 5
+        ? `Only ${stockCount} left`
+        : "In stock";
+  const stockColor =
+    stockCount <= 0 ? "error" : stockCount <= 5 ? "warning" : "success";
 
   const addItemToCart = async () => {
     setBusy(true);
@@ -110,23 +157,11 @@ const ProductDetail = () => {
 
   const addAfterAuthentication = addItemToCart;
 
-  const submitReview = async (event) => {
-    event.preventDefault();
-    setError("");
-
-    try {
-      const response = await reviewService.createReview(id, {
-        rating,
-        comment,
-      });
-      setReviews((current) => [response.data, ...current]);
-      setProduct((current) =>
-        current ? { ...current, numReviews: (current.numReviews || 0) + 1 } : current,
-      );
-      setComment("");
-    } catch (requestError) {
-      setError(requestError.message || "Unable to submit your review.");
-    }
+  const handleReviewCreated = (review) => {
+    setReviews((current) => [review, ...current]);
+    setProduct((current) =>
+      current ? { ...current, numReviews: (current.numReviews || 0) + 1 } : current,
+    );
   };
 
   return (
@@ -147,8 +182,8 @@ const ProductDetail = () => {
         >
           <Box>
             <SafeImage
-              src={product.thumbnail || product.images?.[0]}
-              alt={product.name}
+              src={activeImage}
+              alt={`${product.name} image ${selectedImageIndex + 1}`}
               sx={{
                 width: "100%",
                 aspectRatio: "1",
@@ -159,11 +194,59 @@ const ProductDetail = () => {
                 bgcolor: "background.paper",
               }}
             />
-            {product.imageAttributions?.[0] && (
+            {galleryItems.length > 1 && (
+              <Stack
+                direction="row"
+                spacing={1.25}
+                sx={{ mt: 1.5, overflowX: "auto", pb: 0.5 }}
+                role="group"
+                aria-label="Product image gallery"
+              >
+                {galleryItems.map(({ src }, index) => {
+                  const selected = index === selectedImageIndex;
+                  return (
+                    <Box
+                      key={src}
+                      component="button"
+                      type="button"
+                      aria-label={`View image ${index + 1} of ${galleryItems.length}`}
+                      aria-pressed={selected}
+                      onClick={() => setSelectedImageIndex(index)}
+                      sx={{
+                        p: 0,
+                        flexShrink: 0,
+                        width: 68,
+                        height: 68,
+                        borderRadius: 2,
+                        overflow: "hidden",
+                        cursor: "pointer",
+                        border: "2px solid",
+                        borderColor: selected ? "primary.main" : "divider",
+                        bgcolor: "background.paper",
+                        opacity: selected ? 1 : 0.78,
+                        "&:hover": { opacity: 1 },
+                        "&:focus-visible": {
+                          outline: "2px solid",
+                          outlineColor: "primary.main",
+                          outlineOffset: 2,
+                        },
+                      }}
+                    >
+                      <SafeImage
+                        src={src}
+                        alt=""
+                        sx={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    </Box>
+                  );
+                })}
+              </Stack>
+            )}
+            {activeCredit && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
                 Photo by{" "}
-                <a href={product.imageAttributions[0].photoUrl} target="_blank" rel="noreferrer">
-                  {product.imageAttributions[0].photographer}
+                <a href={activeCredit.photoUrl} target="_blank" rel="noreferrer">
+                  {activeCredit.photographer}
                 </a>{" "}
                 on <a href="https://www.pexels.com" target="_blank" rel="noreferrer">Pexels</a>
               </Typography>
@@ -199,22 +282,25 @@ const ProductDetail = () => {
               </Typography>
             </Stack>
 
-            <Typography variant="h4" fontWeight={800} my={3}>
-              ₹{Number(price).toFixed(2)}
-              {product.discountPrice != null && (
-                <Typography
-                  component="span"
-                  color="text.secondary"
-                  sx={{
-                    textDecoration: "line-through",
-                    fontSize: "1rem",
-                    ml: 1.5,
-                  }}
-                >
-                  ₹{Number(product.price).toFixed(2)}
-                </Typography>
-              )}
-            </Typography>
+            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" sx={{ my: 3 }}>
+              <Typography variant="h4" fontWeight={800}>
+                {formatINR(price)}
+                {hasDiscount && (
+                  <Typography
+                    component="span"
+                    color="text.secondary"
+                    sx={{
+                      textDecoration: "line-through",
+                      fontSize: "1rem",
+                      ml: 1.5,
+                    }}
+                  >
+                    {formatINR(product.price)}
+                  </Typography>
+                )}
+              </Typography>
+              <Chip label={stockLabel} color={stockColor} size="small" variant={stockCount <= 0 ? "filled" : "outlined"} />
+            </Stack>
 
             <Typography color="text.secondary" sx={{ lineHeight: 1.8 }}>
               {product.description}
@@ -271,79 +357,15 @@ const ProductDetail = () => {
 
         <Divider sx={{ my: 7 }} />
 
-        <Typography variant="h4" fontWeight={800} mb={3}>
-          Reviews
-        </Typography>
-
-        {isAuthenticated ? (
-          <Box
-            component="form"
-            onSubmit={submitReview}
-            sx={{ maxWidth: 650, mb: 5 }}
-          >
-            <Rating
-              value={rating}
-              onChange={(_, value) => value && setRating(value)}
-            />
-            <TextField
-              label="Your review"
-              multiline
-              minRows={3}
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              sx={{ my: 2 }}
-              required
-            />
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={comment.trim().length < 5}
-            >
-              Submit review
-            </Button>
-          </Box>
-        ) : (
-          <Alert severity="info" sx={{ mb: 4, maxWidth: 650 }}>
-            Please <Link to={`/login?redirect=/products/${id}`}>sign in</Link>{" "}
-            to write a review.
-          </Alert>
-        )}
-
-        {reviews.length === 0 ? (
-          <Typography color="text.secondary">
-            No reviews yet. Be the first to review this product.
-          </Typography>
-        ) : (
-          reviews.map((review) => (
-            <Box
-              key={review._id}
-              sx={{
-                mb: 3,
-                p: 3,
-                border: "1px solid",
-                borderColor: "divider",
-                borderRadius: 2,
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" gap={2}>
-                <Typography fontWeight={700}>
-                  {review.user?.name || "Customer"}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {review.createdAt
-                    ? new Date(review.createdAt).toLocaleDateString()
-                    : ""}
-                </Typography>
-              </Stack>
-              <Rating
-                value={Number(review.rating || 0)}
-                readOnly
-                size="small"
-              />
-              <Typography mt={1}>{review.comment}</Typography>
-            </Box>
-          ))
-        )}
+        <ProductReviews
+          key={id}
+          productId={id}
+          reviews={reviews}
+          reviewsError={reviewsError}
+          isAuthenticated={isAuthenticated}
+          user={user}
+          onReviewCreated={handleReviewCreated}
+        />
       </Container>
 
       <Snackbar

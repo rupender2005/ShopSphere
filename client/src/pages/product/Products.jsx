@@ -4,6 +4,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Container,
   MenuItem,
   Paper,
@@ -11,11 +12,19 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import FilterListIcon from "@mui/icons-material/FilterList";
 import productService from "../../services/productService";
 import categoryService from "../../services/categoryService";
 import ProductCard from "../../components/product/ProductCard";
-import Loader from "../../components/common/Loader";
+import ProductGridSkeleton from "../../components/product/ProductGridSkeleton";
 import ApiError from "../../components/common/ApiError";
+
+const sortLabels = {
+  newest: "Newest",
+  "price-asc": "Price: low to high",
+  "price-desc": "Price: high to low",
+  rating: "Top rated",
+};
 
 const emptyFilters = {
   category: "",
@@ -51,6 +60,7 @@ const Products = () => {
   const [totalProducts, setTotalProducts] = useState(0);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const search = initialQuery.search;
   const appliedFilters = initialQuery.filters;
@@ -59,8 +69,27 @@ const Products = () => {
 
   useEffect(() => {
     setSearchInput(search);
-    setFilters({ category, minPrice, maxPrice, minRating, sort });
-  }, [category, maxPrice, minPrice, minRating, search, sort]);
+  }, [search]);
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, category }));
+  }, [category]);
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, minPrice }));
+  }, [minPrice]);
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, maxPrice }));
+  }, [maxPrice]);
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, minRating }));
+  }, [minRating]);
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, sort }));
+  }, [sort]);
 
   const updateUrlParams = ({ nextSearch, nextFilters, nextPage }) => {
     const next = new URLSearchParams();
@@ -127,8 +156,38 @@ const Products = () => {
   }, [category, maxPrice, minPrice, minRating, page, refreshKey, search, sort]);
 
   const updateFilter = (name) => (event) => {
-    setFilters((current) => ({ ...current, [name]: event.target.value }));
+    const value = event.target.value;
+    setFilters((current) => ({ ...current, [name]: value }));
+    if (name === "category" || name === "sort") {
+      updateUrlParams({
+        nextSearch: search,
+        nextFilters: { ...appliedFilters, [name]: value },
+        nextPage: 1,
+      });
+    }
   };
+
+  const clearOneFilter = (key) =>
+    updateUrlParams({
+      nextSearch: key === "search" ? "" : search,
+      nextFilters:
+        key === "search"
+          ? appliedFilters
+          : { ...appliedFilters, [key]: key === "sort" ? "newest" : "" },
+      nextPage: 1,
+    });
+
+  const activeFilterChips = [
+    search && { key: "search", label: `Search: "${search}"` },
+    category && {
+      key: "category",
+      label: `Category: ${categories.find((c) => c._id === category)?.name || "Category"}`,
+    },
+    minRating && { key: "minRating", label: `${minRating}+ stars` },
+    minPrice && { key: "minPrice", label: `Min ₹${minPrice}` },
+    maxPrice && { key: "maxPrice", label: `Max ₹${maxPrice}` },
+    sort !== "newest" && { key: "sort", label: `Sort: ${sortLabels[sort] || sort}` },
+  ].filter(Boolean);
 
   const applyFilters = (event) => {
     event.preventDefault();
@@ -188,13 +247,28 @@ const Products = () => {
             </Typography>
           )}
         </Box>
+        <Button
+          variant="outlined"
+          startIcon={<FilterListIcon />}
+          onClick={() => setMobileFiltersOpen((open) => !open)}
+          aria-expanded={mobileFiltersOpen}
+          sx={{ display: { xs: "inline-flex", sm: "none" } }}
+        >
+          {mobileFiltersOpen ? "Hide filters" : "Filters"}
+          {activeFilterChips.length > 0 ? ` (${activeFilterChips.length})` : ""}
+        </Button>
       </Stack>
 
       <Paper
         component="form"
         onSubmit={applyFilters}
         variant="outlined"
-        sx={{ p: { xs: 2, sm: 3 }, mb: 4, borderRadius: 3 }}
+        sx={{
+          p: { xs: 2, sm: 3 },
+          mb: 3,
+          borderRadius: 3,
+          display: { xs: mobileFiltersOpen ? "block" : "none", sm: "block" },
+        }}
       >
         <Typography variant="h6" fontWeight={800} sx={{ mb: 2 }}>
           Find your next pick
@@ -249,7 +323,7 @@ const Products = () => {
             type="number"
             value={filters.minPrice}
             onChange={updateFilter("minPrice")}
-            inputProps={{ min: 0, step: "any" }}
+            slotProps={{ htmlInput: { min: 0, step: "any" } }}
             fullWidth
           />
           <TextField
@@ -257,7 +331,7 @@ const Products = () => {
             type="number"
             value={filters.maxPrice}
             onChange={updateFilter("maxPrice")}
-            inputProps={{ min: 0, step: "any" }}
+            slotProps={{ htmlInput: { min: 0, step: "any" } }}
             fullWidth
           />
           <TextField
@@ -293,8 +367,24 @@ const Products = () => {
         </Stack>
       </Paper>
 
+      {activeFilterChips.length > 0 && (
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
+          {activeFilterChips.map((chip) => (
+            <Chip
+              key={chip.key}
+              label={chip.label}
+              onDelete={() => clearOneFilter(chip.key)}
+              size="small"
+            />
+          ))}
+        </Stack>
+      )}
+
       {loading ? (
-        <Loader />
+        <ProductGridSkeleton
+          count={12}
+          gridTemplateColumns="repeat(auto-fill,minmax(230px,1fr))"
+        />
       ) : error ? (
         <ApiError message={error} onRetry={() => setRefreshKey((key) => key + 1)} />
       ) : products.length === 0 ? (

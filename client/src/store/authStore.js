@@ -7,7 +7,7 @@ import { getToken, setToken, removeToken } from "../utils/storage";
 const useAuthStore = create((set) => ({
   user: null,
   token: getToken(),
-  isAuthenticated: Boolean(getToken()),
+  isAuthenticated: false,
   isLoading: false,
   isInitialized: false,
   error: null,
@@ -56,6 +56,8 @@ const useAuthStore = create((set) => ({
         });
       } else {
         set({
+          user: null,
+          isAuthenticated: false,
           isLoading: false,
           isInitialized: true,
           error: error.message,

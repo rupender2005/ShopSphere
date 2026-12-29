@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Box, Container, Paper, Typography } from "@mui/material";
 import adminService from "../../services/adminService";
 import Loader from "../../components/common/Loader";
 import ApiError from "../../components/common/ApiError";
+import { formatINR } from "../../utils/format";
 const Dashboard = () => {
   const [s, setS] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,12 +36,12 @@ const Dashboard = () => {
     );
   }
   const cards = [
-    ["Users", s.totalUsers],
-    ["Products", s.totalProducts],
-    ["Categories", s.totalCategories],
-    ["Orders", s.totalOrders],
-    ["Revenue", `₹${Number(s.totalRevenue || 0).toFixed(2)}`],
-    ["Pending", s.pendingOrders],
+    ["Users", s.totalUsers, "/admin/users"],
+    ["Products", s.totalProducts, "/admin/products"],
+    ["Categories", s.totalCategories, "/admin/categories"],
+    ["Orders", s.totalOrders, "/admin/orders"],
+    ["Revenue", formatINR(s.totalRevenue), "/admin/orders"],
+    ["Pending", s.pendingOrders, "/admin/orders"],
   ];
   return (
     <Container maxWidth="lg" sx={{ py: 5 }}>
@@ -53,8 +55,25 @@ const Dashboard = () => {
           gap: 3,
         }}
       >
-        {cards.map(([k, v]) => (
-          <Paper key={k} sx={{ p: 3 }}>
+        {cards.map(([k, v, to]) => (
+          <Paper
+            key={k}
+            component={Link}
+            to={to}
+            sx={{
+              p: 3,
+              transition: "transform 0.15s ease, box-shadow 0.15s ease",
+              "&:hover": {
+                transform: "translateY(-2px)",
+                boxShadow: 3,
+              },
+              "&:focus-visible": {
+                outline: "2px solid",
+                outlineColor: "primary.main",
+                outlineOffset: 2,
+              },
+            }}
+          >
             <Typography color="text.secondary">{k}</Typography>
             <Typography variant="h4" fontWeight={800} mt={1}>
               {v}

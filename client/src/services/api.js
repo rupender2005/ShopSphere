@@ -34,10 +34,20 @@ export const setUnauthorizedHandler = (handler) => {
   onUnauthorized = handler;
 };
 
+const CREDENTIAL_CHECK_PATHS = [
+  "/auth/login",
+  "/auth/google",
+  "/users/change-password",
+];
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url || "";
+    const isCredentialCheck = CREDENTIAL_CHECK_PATHS.some((path) =>
+      requestUrl.includes(path),
+    );
+    if (error.response?.status === 401 && !isCredentialCheck) {
       removeToken();
       onUnauthorized?.();
     }

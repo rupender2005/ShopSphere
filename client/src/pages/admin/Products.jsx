@@ -20,6 +20,8 @@ import ProductForm from "../../components/admin/ProductForm";
 import Loader from "../../components/common/Loader";
 import SafeImage from "../../components/common/SafeImage";
 import ApiError from "../../components/common/ApiError";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import { formatINR } from "../../utils/format";
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
@@ -28,6 +30,7 @@ const AdminProducts = () => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -66,16 +69,28 @@ const AdminProducts = () => {
     load().catch(() => {});
   }, [load, reloadKey]);
 
-  const removeProduct = async (id) => {
-    if (!window.confirm("Delete this product?")) return;
+  const removeProduct = async () => {
+    if (!confirmDelete) return;
+    const id = confirmDelete._id;
     setBusyId(id);
     setError("");
     setSuccess("");
     try {
       await productService.deleteProduct(id);
-      await load();
+      setConfirmDelete(null);
+      const remainingOnPage = products.filter((product) => product._id !== id);
+      const nextTotalProducts = Math.max(0, totalProducts - 1);
+      const nextTotalPages = Math.max(1, Math.ceil(nextTotalProducts / 15));
+      setTotalProducts(nextTotalProducts);
+      setTotalPages(nextTotalPages);
+      if (remainingOnPage.length === 0 && page > 1) {
+        setPage(page - 1);
+      } else {
+        setProducts(remainingOnPage);
+      }
       setSuccess("Product deleted.");
     } catch (requestError) {
+      setConfirmDelete(null);
       setError(requestError.message || "Unable to delete this product.");
     } finally {
       setBusyId("");
@@ -110,18 +125,21 @@ const AdminProducts = () => {
           Add product
         </Button>
       </Stack>
-      {error ? (
-        <ApiError
-          message={error}
-          onRetry={() => setReloadKey((key) => key + 1)}
-        />
-      ) : (
+      {error && (
+        <Box sx={{ mb: 2 }}>
+          <ApiError
+            message={error}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+        </Box>
+      )}
+      {(products.length > 0 || !error) && (
         <>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
             Showing {totalProducts === 0 ? 0 : (page - 1) * 15 + 1}–
             {Math.min(page * 15, totalProducts)} of {totalProducts} products
           </Typography>
-          {success && (
+          {success && !error && (
             <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
               {success}
             </Alert>
@@ -153,7 +171,7 @@ const AdminProducts = () => {
                   <Box sx={{ flex: 1 }}>
                     <Typography fontWeight={700}>{product.name}</Typography>
                     <Typography color="text.secondary">
-                      ₹{product.price} · Stock {product.stock}
+                      {formatINR(product.price)} · Stock {product.stock}
                     </Typography>
                   </Box>
                   <IconButton
@@ -169,7 +187,7 @@ const AdminProducts = () => {
                     aria-label={`Delete ${product.name}`}
                     color="error"
                     disabled={busyId === product._id}
-                    onClick={() => removeProduct(product._id)}
+                    onClick={() => setConfirmDelete(product)}
                   >
                     <Delete />
                   </IconButton>
@@ -207,6 +225,15 @@ const AdminProducts = () => {
           />
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title="Delete product?"
+        message={`Remove "${confirmDelete?.name || "this product"}" from the active storefront catalog?`}
+        confirmLabel="Delete"
+        busy={Boolean(confirmDelete && busyId === confirmDelete._id)}
+        onConfirm={removeProduct}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 };

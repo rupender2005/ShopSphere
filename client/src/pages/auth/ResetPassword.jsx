@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import LockResetOutlinedIcon from "@mui/icons-material/LockResetOutlined";
 import useAuthStore from "../../store/authStore";
+import PasswordField from "../../components/common/PasswordField";
 
 const ResetPassword = () => {
   const { token } = useParams();
@@ -88,9 +89,8 @@ const ResetPassword = () => {
       {(localError || storeError) && <Alert severity="error">{localError || storeError}</Alert>}
 
       <Stack component="form" onSubmit={submit} spacing={2}>
-        <TextField
+        <PasswordField
           label="New password"
-          type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
@@ -98,9 +98,8 @@ const ResetPassword = () => {
           required
           autoFocus
         />
-        <TextField
+        <PasswordField
           label="Confirm new password"
-          type="password"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           autoComplete="new-password"

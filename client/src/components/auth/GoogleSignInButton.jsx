@@ -4,8 +4,15 @@ import env from "../../config/env";
 
 const GoogleSignInButton = ({ onSuccess, onError }) => {
   const buttonRef = useRef(null);
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
   const [scriptReady, setScriptReady] = useState(Boolean(window.google?.accounts?.id));
   const clientId = env.googleClientId;
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+  }, [onError, onSuccess]);
 
   useEffect(() => {
     if (window.google?.accounts?.id) {
@@ -16,8 +23,13 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
     const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
     if (existing) {
       const handleLoad = () => setScriptReady(true);
+      const handleError = () => onErrorRef.current?.("Unable to load Google Sign-In. Please try again.");
       existing.addEventListener("load", handleLoad);
-      return () => existing.removeEventListener("load", handleLoad);
+      existing.addEventListener("error", handleError);
+      return () => {
+        existing.removeEventListener("load", handleLoad);
+        existing.removeEventListener("error", handleError);
+      };
     }
 
     const script = document.createElement("script");
@@ -25,14 +37,14 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
     script.async = true;
     script.defer = true;
     script.onload = () => setScriptReady(true);
-    script.onerror = () => onError?.("Unable to load Google Sign-In. Please try again.");
+    script.onerror = () => onErrorRef.current?.("Unable to load Google Sign-In. Please try again.");
     document.head.appendChild(script);
 
     return () => {
       script.onload = null;
       script.onerror = null;
     };
-  }, [onError]);
+  }, []);
 
   useEffect(() => {
     if (!scriptReady || !clientId || !buttonRef.current || !window.google?.accounts?.id) return undefined;
@@ -42,10 +54,10 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
         client_id: clientId,
         callback: (response) => {
           if (!response?.credential) {
-            onError?.("Google did not return a valid sign-in credential.");
+            onErrorRef.current?.("Google did not return a valid sign-in credential.");
             return;
           }
-          onSuccess?.(response.credential);
+          onSuccessRef.current?.(response.credential);
         },
         ux_mode: "popup",
       });
@@ -62,13 +74,13 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
       });
     } catch {
       console.error("Google Sign-In initialization failed");
-      onError?.("Unable to initialize Google Sign-In.");
+      onErrorRef.current?.("Unable to initialize Google Sign-In.");
     }
 
     return () => {
       window.google?.accounts?.id?.cancel?.();
     };
-  }, [clientId, onError, onSuccess, scriptReady]);
+  }, [clientId, scriptReady]);
 
   if (!clientId) {
     return (

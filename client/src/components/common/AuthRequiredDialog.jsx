@@ -18,6 +18,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import LockResetOutlinedIcon from "@mui/icons-material/LockResetOutlined";
 import LoginOutlinedIcon from "@mui/icons-material/LoginOutlined";
 import useAuthStore from "../../store/authStore";
+import PasswordField from "./PasswordField";
 
 const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthenticated }) => {
   const location = useLocation();
@@ -78,10 +79,12 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
       onClose={handleClose}
       fullWidth
       maxWidth="xs"
-      PaperProps={{
-        sx: {
-          borderRadius: 3,
-          overflow: "hidden",
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: 3,
+            overflow: "hidden",
+          },
         },
       }}
     >
@@ -130,9 +133,8 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
                 autoFocus
               />
 
-              <TextField
+              <PasswordField
                 label="Password"
-                type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
@@ -186,12 +188,14 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
                 autoComplete="email"
                 required
                 autoFocus
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <LockResetOutlinedIcon color="action" />
-                    </InputAdornment>
-                  ),
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <LockResetOutlinedIcon color="action" />
+                      </InputAdornment>
+                    ),
+                  },
                 }}
               />
 

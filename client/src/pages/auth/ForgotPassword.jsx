@@ -91,7 +91,7 @@ const ForgotPassword = () => {
               onChange={(event) =>
                 setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
               }
-              inputProps={{ inputMode: "numeric", maxLength: 6 }}
+              slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 6 } }}
               autoComplete="one-time-code"
               required
               autoFocus

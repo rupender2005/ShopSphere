@@ -1,10 +1,52 @@
 import env from "../config/env";
 import paymentService from "../services/paymentService";
 
+const RAZORPAY_SCRIPT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
+
+let razorpayLoadPromise = null;
+
+const loadRazorpayScript = () => {
+  if (window.Razorpay) return Promise.resolve();
+  if (razorpayLoadPromise) return razorpayLoadPromise;
+
+  razorpayLoadPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${RAZORPAY_SCRIPT_SRC}"]`);
+    const script = existing || document.createElement("script");
+
+    const onLoad = () => {
+      cleanup();
+      if (window.Razorpay) resolve();
+      else reject(new Error("Razorpay checkout script failed to initialize."));
+    };
+    const onError = () => {
+      cleanup();
+      razorpayLoadPromise = null;
+      reject(new Error("Unable to load Razorpay checkout script."));
+    };
+    const cleanup = () => {
+      script.removeEventListener("load", onLoad);
+      script.removeEventListener("error", onError);
+    };
+
+    script.addEventListener("load", onLoad);
+    script.addEventListener("error", onError);
+
+    if (!existing) {
+      script.src = RAZORPAY_SCRIPT_SRC;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  });
+
+  return razorpayLoadPromise;
+};
+
 export const startRazorpayCheckout = async ({ orderId, user }) => {
   if (!env.razorpayKeyId) {
     throw new Error("VITE_RAZORPAY_KEY_ID is not configured.");
   }
+
+  await loadRazorpayScript();
 
   if (!window.Razorpay) {
     throw new Error("Razorpay checkout script is not loaded.");

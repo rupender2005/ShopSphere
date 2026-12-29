@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import useAuthStore from "../../store/authStore";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
+import PasswordField from "../../components/common/PasswordField";
 import safeRedirect from "../../utils/safeRedirect";
 
 const Signup = () => {
@@ -36,7 +37,11 @@ const Signup = () => {
     setGoogleError("");
     setRegistrationMessage("");
     try {
-      const response = await register({ name, email, password });
+      const response = await register({
+        name: name.trim() || undefined,
+        email,
+        password,
+      });
       setRegistrationMessage(response?.message || "Registration request received.");
     } catch {}
   };
@@ -61,37 +66,52 @@ const Signup = () => {
           </Stack>
 
           {(error || googleError) && <Alert severity="error">{googleError || error}</Alert>}
-          {registrationMessage && <Alert severity="success">{registrationMessage}</Alert>}
-
-          <GoogleSignInButton
-            onSuccess={handleGoogleSuccess}
-            onError={setGoogleError}
-          />
-
-          <Divider>or</Divider>
-
-          <Box component="form" onSubmit={submit}>
+          {registrationMessage ? (
             <Stack spacing={2}>
-              <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} fullWidth />
-              <TextField label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
-              <TextField
-                label="Password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
+              <Alert severity="success">{registrationMessage}</Alert>
+              <Button
+                component={Link}
+                to={`/login?redirect=${encodeURIComponent(redirect)}`}
+                variant="contained"
+                size="large"
                 fullWidth
-                helperText="At least 8 characters"
-              />
-              <Button fullWidth variant="contained" type="submit" size="large" disabled={isLoading}>
-                {isLoading ? "Creating account…" : "Create account"}
+              >
+                Go to sign in
               </Button>
             </Stack>
-          </Box>
+          ) : (
+            <>
+              <GoogleSignInButton
+                onSuccess={handleGoogleSuccess}
+                onError={setGoogleError}
+              />
 
-          <Typography textAlign="center" color="text.secondary">
-            Already have an account? <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Sign in</Link>
-          </Typography>
+              <Divider>or</Divider>
+
+              <Box component="form" onSubmit={submit}>
+                <Stack spacing={2}>
+                  <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} fullWidth />
+                  <TextField label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
+                  <PasswordField
+                    label="Password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="new-password"
+                    required
+                    fullWidth
+                    helperText="At least 8 characters"
+                  />
+                  <Button fullWidth variant="contained" type="submit" size="large" disabled={isLoading}>
+                    {isLoading ? "Creating account…" : "Create account"}
+                  </Button>
+                </Stack>
+              </Box>
+
+              <Typography textAlign="center" color="text.secondary">
+                Already have an account? <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Sign in</Link>
+              </Typography>
+            </>
+          )}
         </Stack>
       </Paper>
     </Container>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -18,8 +18,22 @@ import useCartStore from "../../store/cartStore";
 import useAuthStore from "../../store/authStore";
 import orderService from "../../services/orderService";
 import { startRazorpayCheckout } from "../../utils/razorpayCheckout";
+import Loader from "../../components/common/Loader";
+import ApiError from "../../components/common/ApiError";
+import { formatINR } from "../../utils/format";
+
+const addressFields = [
+  { key: "name", label: "Full name", autoComplete: "name" },
+  { key: "phone", label: "Phone", autoComplete: "tel", inputMode: "tel" },
+  { key: "street", label: "Street address", autoComplete: "street-address", fullWidthRow: true },
+  { key: "city", label: "City", autoComplete: "address-level2" },
+  { key: "state", label: "State", autoComplete: "address-level1" },
+  { key: "postalCode", label: "Postal code", autoComplete: "postal-code", inputMode: "numeric" },
+  { key: "country", label: "Country", autoComplete: "country-name" },
+];
+
 const Checkout = () => {
-  const { cart, fetchCart } = useCartStore(),
+  const { cart, isLoading: cartLoading, error: cartError, fetchCart } = useCartStore(),
     user = useAuthStore((s) => s.user),
     nav = useNavigate();
   const savedAddress = {
@@ -44,24 +58,48 @@ const Checkout = () => {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [pendingOrderId, setPendingOrderId] = useState("");
+  const retriedPricingRef = useRef(false);
   useEffect(() => {
-    if (!cart) fetchCart().catch(() => {});
+    if (!cart) {
+      fetchCart().catch(() => {});
+    } else if (!cart.pricing && !retriedPricingRef.current) {
+      retriedPricingRef.current = true;
+      fetchCart().catch(() => {});
+    }
   }, [cart, fetchCart]);
-  if (!cart?.items?.length)
+  if (!cart || !cart.pricing) {
+    if ((cartError || (cart && !cart.pricing && retriedPricingRef.current)) && !cartLoading) {
+      return (
+        <Container maxWidth="sm" sx={{ py: 8 }}>
+          <ApiError
+            message={cartError || "Unable to load checkout pricing. Please try again."}
+            onRetry={() => fetchCart().catch(() => {})}
+          />
+        </Container>
+      );
+    }
+    return <Loader fullScreen text="Loading your cart..." />;
+  }
+  if (!cart.items?.length)
     return (
       <Container sx={{ py: 8 }}>
-        <Typography variant="h4">Your cart is empty.</Typography>
+        <Typography variant="h4" mb={2}>Your cart is empty.</Typography>
+        <Button component={Link} to="/products" variant="contained">
+          Start shopping
+        </Button>
       </Container>
     );
-  const subtotal = Number(cart.totalPrice) || 0;
-  const marketplaceFee = 5;
-  const deliveryFee = subtotal >= 500 ? 0 : 50;
-  const codFee = method === "COD" ? 25 : 0;
-  const includedTax = Number(((subtotal * 18) / 118).toFixed(2));
+  const pricing = cart.pricing;
+  const subtotal = Number(pricing.subtotal) || 0;
+  const marketplaceFee = Number(pricing.marketplaceFee) || 0;
+  const deliveryFee = Number(pricing.shippingFee) || 0;
+  const codFeeAmount = Number(pricing.codFeeAmount) || 0;
+  const codFee = method === "COD" ? codFeeAmount : 0;
+  const includedTax = Number(pricing.tax) || 0;
+  const freeShippingThreshold = Number(pricing.freeShippingThreshold) || 0;
   const total = Number(
     (subtotal + marketplaceFee + deliveryFee + codFee).toFixed(2),
   );
-  const money = (amount) => `₹${Number(amount).toFixed(2)}`;
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -156,16 +194,15 @@ const Checkout = () => {
               gap: 2,
             }}
           >
-            {Object.entries(a).map(([k, v]) => (
+            {addressFields.map(({ key, label, autoComplete, inputMode, fullWidthRow }) => (
               <TextField
-                key={k}
-                label={
-                  k === "postalCode"
-                    ? "Postal code"
-                    : k[0].toUpperCase() + k.slice(1)
-                }
-                value={v}
-                onChange={(e) => setA({ ...a, [k]: e.target.value })}
+                key={key}
+                label={label}
+                autoComplete={autoComplete}
+                value={a[key]}
+                onChange={(e) => setA({ ...a, [key]: e.target.value })}
+                slotProps={inputMode ? { htmlInput: { inputMode } } : undefined}
+                sx={fullWidthRow ? { gridColumn: { sm: "1 / -1" } } : undefined}
                 required
               />
             ))}
@@ -186,7 +223,7 @@ const Checkout = () => {
               <FormControlLabel
                 value="COD"
                 control={<Radio />}
-                label="Cash on Delivery"
+                label={`Cash on Delivery (+${formatINR(codFeeAmount)} fee)`}
               />
             </RadioGroup>
           </FormControl>
@@ -199,36 +236,39 @@ const Checkout = () => {
         <Box
           sx={{
             p: 3,
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
             borderRadius: 3,
             boxShadow: 1,
             height: "fit-content",
             position: { md: "sticky" },
-            top: { md: 24 },
+            top: { md: 96 },
           }}
         >
           <Stack direction="row" justifyContent="space-between" mb={1.5}>
             <Typography>Items ({cart.totalItems})</Typography>
-            <Typography>{money(subtotal)}</Typography>
+            <Typography>{formatINR(subtotal)}</Typography>
           </Stack>
           <Stack direction="row" justifyContent="space-between" mb={1.5}>
             <Typography>Marketplace fee</Typography>
-            <Typography>{money(marketplaceFee)}</Typography>
+            <Typography>{formatINR(marketplaceFee)}</Typography>
           </Stack>
           <Stack direction="row" justifyContent="space-between" mb={1.5}>
             <Typography>Delivery</Typography>
             <Typography color={deliveryFee === 0 ? "success.main" : undefined}>
-              {deliveryFee === 0 ? "FREE" : money(deliveryFee)}
+              {deliveryFee === 0 ? "FREE" : formatINR(deliveryFee)}
             </Typography>
           </Stack>
           {method === "COD" && (
             <Stack direction="row" justifyContent="space-between" mb={1.5}>
               <Typography>Cash on Delivery fee</Typography>
-              <Typography>{money(codFee)}</Typography>
+              <Typography>{formatINR(codFee)}</Typography>
             </Stack>
           )}
           <Stack direction="row" justifyContent="space-between" mb={2}>
             <Typography>GST included in item prices</Typography>
-            <Typography>{money(includedTax)}</Typography>
+            <Typography>{formatINR(includedTax)}</Typography>
           </Stack>
           <Divider sx={{ mb: 2 }} />
           <Stack direction="row" justifyContent="space-between" mb={2.5}>
@@ -236,7 +276,7 @@ const Checkout = () => {
               Order total
             </Typography>
             <Typography variant="h6" fontWeight={800}>
-              {money(total)}
+              {formatINR(total)}
             </Typography>
           </Stack>
           <Button
@@ -253,7 +293,7 @@ const Checkout = () => {
             display="block"
             mt={1.5}
           >
-            GST is already included in item prices. Delivery is free on items worth ₹500 or more; COD includes a ₹25 handling fee.
+            GST is already included in item prices. Delivery is free on items worth ₹{freeShippingThreshold} or more; COD includes a ₹{codFeeAmount} handling fee.
           </Typography>
         </Box>
       </Box>

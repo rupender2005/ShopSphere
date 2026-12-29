@@ -1,15 +1,11 @@
 import CircularProgress from "@mui/material/CircularProgress";
+import Fade from "@mui/material/Fade";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { motion } from "framer-motion";
 
 const Loader = ({ size = 32, text = "Loading...", fullScreen = false }) => {
   const loader = (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-    >
+    <Fade in timeout={200}>
       <Stack alignItems="center" justifyContent="center" spacing={1.5}>
         <CircularProgress size={size} />
 
@@ -19,7 +15,7 @@ const Loader = ({ size = 32, text = "Loading...", fullScreen = false }) => {
           </Typography>
         )}
       </Stack>
-    </motion.div>
+    </Fade>
   );
 
   if (fullScreen) {

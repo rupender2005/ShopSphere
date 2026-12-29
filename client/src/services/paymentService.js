@@ -15,11 +15,4 @@ const verifyPayment = async (paymentData) => {
     throw handleServiceError(error, "paymentService", "verifyPayment");
   }
 };
-const getPaymentStatus = async (orderId) => {
-  try {
-    return (await api.get(`/payments/status/${orderId}`)).data;
-  } catch (error) {
-    throw handleServiceError(error, "paymentService", "getPaymentStatus");
-  }
-};
-export default { createPaymentOrder, verifyPayment, getPaymentStatus };
+export default { createPaymentOrder, verifyPayment };

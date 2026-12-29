@@ -1,26 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
 
 import AppBar from "@mui/material/AppBar";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
+import SearchIcon from "@mui/icons-material/Search";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import LogoutIcon from "@mui/icons-material/Logout";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 
@@ -40,6 +44,7 @@ const navItems = [
 
 const Navbar = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const navigate = useNavigate();
 
@@ -52,11 +57,18 @@ const Navbar = () => {
   const cartCount = cart?.totalItems || 0;
 
   useEffect(() => {
-    if (isAuthenticated) fetchCart().catch(() => {});
-  }, [isAuthenticated, fetchCart]);
+    if (isAuthenticated && !cart) fetchCart().catch(() => {});
+  }, [isAuthenticated, cart, fetchCart]);
 
   const closeDrawer = () => {
     setIsDrawerOpen(false);
+  };
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    closeDrawer();
+    navigate(query ? `/products?search=${encodeURIComponent(query)}` : "/products");
   };
 
   const handleLogout = async () => {
@@ -70,12 +82,45 @@ const Navbar = () => {
     }
   };
 
-  const linkStyle = ({ isActive }) => ({
-    color: isActive ? "text.primary" : "text.secondary",
-    fontWeight: isActive ? 600 : 500,
+  const linkStyle = {
+    color: "text.secondary",
+    fontWeight: 500,
     textTransform: "none",
     minWidth: "auto",
-  });
+    "&.active": {
+      color: "text.primary",
+      fontWeight: 600,
+    },
+  };
+
+  const searchForm = (sx) => (
+    <Box component="form" onSubmit={handleSearch} role="search" sx={sx}>
+      <TextField
+        size="small"
+        type="search"
+        placeholder="Search products…"
+        value={searchTerm}
+        onChange={(event) => setSearchTerm(event.target.value)}
+        slotProps={{
+          htmlInput: { "aria-label": "Search products" },
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  type="submit"
+                  size="small"
+                  aria-label="Submit search"
+                  edge="end"
+                >
+                  <SearchIcon fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+    </Box>
+  );
 
   return (
     <>
@@ -116,10 +161,12 @@ const Navbar = () => {
             <Stack
               direction="row"
               spacing={1}
+              alignItems="center"
               sx={{
                 display: { xs: "none", md: "flex" },
-                ml: 6,
+                ml: 4,
                 flexGrow: 1,
+                minWidth: 0,
               }}
             >
               {navItems.map((item) => (
@@ -133,6 +180,8 @@ const Navbar = () => {
                   {item.label}
                 </Button>
               ))}
+
+              {searchForm({ ml: 2, width: { md: 180, lg: 260 } })}
             </Stack>
 
             {/* Desktop actions */}
@@ -162,17 +211,28 @@ const Navbar = () => {
               {isAuthenticated ? (
                 <>
                   <Button
-                    component={Link}
-                    to="/profile"
-                    startIcon={<PersonOutlineIcon />}
+                    component={NavLink}
+                    to="/orders"
+                    startIcon={<ReceiptLongIcon />}
                     sx={linkStyle}
                   >
-                    {user?.name || "Profile"}
+                    Orders
+                  </Button>
+
+                  <Button
+                    component={NavLink}
+                    to="/profile"
+                    startIcon={<PersonOutlineIcon />}
+                    sx={{ ...linkStyle, maxWidth: 160 }}
+                  >
+                    <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {user?.name || "Profile"}
+                    </Box>
                   </Button>
 
                   {user?.role === "Admin" && (
                     <Button
-                      component={Link}
+                      component={NavLink}
                       to="/admin"
                       startIcon={<AdminPanelSettingsIcon />}
                       sx={linkStyle}
@@ -243,193 +303,193 @@ const Navbar = () => {
         anchor="right"
         open={isDrawerOpen}
         onClose={closeDrawer}
-        PaperProps={{
-          sx: {
-            width: { xs: "85%", sm: 360 },
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: "85%", sm: 360 },
+            },
           },
         }}
       >
-        <AnimatePresence mode="wait">
-          {isDrawerOpen && (
-            <motion.div
-              initial={{ x: 40, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 40, opacity: 0 }}
-              transition={{
-                duration: 0.2,
-                ease: "easeOut",
+        <Box sx={{ p: 2 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+          >
+            <Typography variant="h6" fontWeight={700}>
+              ShopSphere
+            </Typography>
+
+            <IconButton
+              onClick={closeDrawer}
+              aria-label="Close navigation menu"
+            >
+              <CloseIcon />
+            </IconButton>
+          </Stack>
+        </Box>
+
+        <Divider />
+
+        {searchForm({ px: 2, pt: 2 })}
+
+        <List sx={{ p: 1.5 }}>
+          {navItems.map((item) => (
+            <ListItem key={item.path} disablePadding>
+              <ListItemButton
+                component={NavLink}
+                to={item.path}
+                end={item.path === "/"}
+                onClick={closeDrawer}
+                sx={{
+                  borderRadius: 2,
+                  mb: 0.5,
+                }}
+              >
+                {item.label}
+              </ListItemButton>
+            </ListItem>
+          ))}
+
+          <ListItem disablePadding>
+            <ListItemButton
+              component={NavLink}
+              to="/cart"
+              onClick={closeDrawer}
+              sx={{
+                borderRadius: 2,
+                mb: 0.5,
               }}
             >
-              <Box sx={{ p: 2 }}>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                >
-                  <Typography variant="h6" fontWeight={700}>
-                    ShopSphere
-                  </Typography>
-
-                  <IconButton
-                    onClick={closeDrawer}
-                    aria-label="Close navigation menu"
-                  >
-                    <CloseIcon />
-                  </IconButton>
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                sx={{ width: "100%" }}
+              >
+                <Stack direction="row" alignItems="center" spacing={1.5}>
+                  <ShoppingCartIcon fontSize="small" />
+                  <span>Cart</span>
                 </Stack>
-              </Box>
+                {cartCount > 0 && (
+                  <Chip label={cartCount} size="small" color="primary" />
+                )}
+              </Stack>
+            </ListItemButton>
+          </ListItem>
 
-              <Divider />
+          {isAuthenticated ? (
+            <>
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={NavLink}
+                  to="/profile"
+                  onClick={closeDrawer}
+                  sx={{
+                    borderRadius: 2,
+                    mb: 0.5,
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={1.5}
+                  >
+                    <PersonOutlineIcon fontSize="small" />
+                    <span>Profile</span>
+                  </Stack>
+                </ListItemButton>
+              </ListItem>
 
-              <List sx={{ p: 1.5 }}>
-                {navItems.map((item) => (
-                  <ListItem key={item.path} disablePadding>
-                    <ListItemButton
-                      component={NavLink}
-                      to={item.path}
-                      end={item.path === "/"}
-                      onClick={closeDrawer}
-                      sx={{
-                        borderRadius: 2,
-                        mb: 0.5,
-                      }}
-                    >
-                      {item.label}
-                    </ListItemButton>
-                  </ListItem>
-                ))}
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={NavLink}
+                  to="/orders"
+                  onClick={closeDrawer}
+                  sx={{
+                    borderRadius: 2,
+                    mb: 0.5,
+                  }}
+                >
+                  Orders
+                </ListItemButton>
+              </ListItem>
 
+              {user?.role === "Admin" && (
                 <ListItem disablePadding>
                   <ListItemButton
-                    component={NavLink}
-                    to="/cart"
+                    component={Link}
+                    to="/admin"
                     onClick={closeDrawer}
                     sx={{
                       borderRadius: 2,
                       mb: 0.5,
                     }}
                   >
-                    <Stack direction="row" alignItems="center" spacing={1.5}>
-                      <ShoppingCartIcon fontSize="small" />
-                      <span>Cart</span>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={1.5}
+                    >
+                      <AdminPanelSettingsIcon fontSize="small" />
+                      <span>Admin Panel</span>
                     </Stack>
                   </ListItemButton>
                 </ListItem>
+              )}
 
-                {isAuthenticated ? (
-                  <>
-                    <ListItem disablePadding>
-                      <ListItemButton
-                        component={NavLink}
-                        to="/profile"
-                        onClick={closeDrawer}
-                        sx={{
-                          borderRadius: 2,
-                          mb: 0.5,
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          spacing={1.5}
-                        >
-                          <PersonOutlineIcon fontSize="small" />
-                          <span>Profile</span>
-                        </Stack>
-                      </ListItemButton>
-                    </ListItem>
+              <Divider sx={{ my: 1 }} />
 
-                    <ListItem disablePadding>
-                      <ListItemButton
-                        component={NavLink}
-                        to="/orders"
-                        onClick={closeDrawer}
-                        sx={{
-                          borderRadius: 2,
-                          mb: 0.5,
-                        }}
-                      >
-                        Orders
-                      </ListItemButton>
-                    </ListItem>
+              <ListItem disablePadding>
+                <ListItemButton
+                  onClick={handleLogout}
+                  sx={{
+                    borderRadius: 2,
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={1.5}
+                  >
+                    <LogoutIcon fontSize="small" />
+                    <span>Logout</span>
+                  </Stack>
+                </ListItemButton>
+              </ListItem>
+            </>
+          ) : (
+            <>
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={NavLink}
+                  to="/login"
+                  onClick={closeDrawer}
+                  sx={{
+                    borderRadius: 2,
+                    mb: 0.5,
+                  }}
+                >
+                  Login
+                </ListItemButton>
+              </ListItem>
 
-                    {user?.role === "Admin" && (
-                      <ListItem disablePadding>
-                        <ListItemButton
-                          component={Link}
-                          to="/admin"
-                          onClick={closeDrawer}
-                          sx={{
-                            borderRadius: 2,
-                            mb: 0.5,
-                          }}
-                        >
-                          <Stack
-                            direction="row"
-                            alignItems="center"
-                            spacing={1.5}
-                          >
-                            <AdminPanelSettingsIcon fontSize="small" />
-                            <span>Admin Panel</span>
-                          </Stack>
-                        </ListItemButton>
-                      </ListItem>
-                    )}
-
-                    <Divider sx={{ my: 1 }} />
-
-                    <ListItem disablePadding>
-                      <ListItemButton
-                        onClick={handleLogout}
-                        sx={{
-                          borderRadius: 2,
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          alignItems="center"
-                          spacing={1.5}
-                        >
-                          <LogoutIcon fontSize="small" />
-                          <span>Logout</span>
-                        </Stack>
-                      </ListItemButton>
-                    </ListItem>
-                  </>
-                ) : (
-                  <>
-                    <ListItem disablePadding>
-                      <ListItemButton
-                        component={NavLink}
-                        to="/login"
-                        onClick={closeDrawer}
-                        sx={{
-                          borderRadius: 2,
-                          mb: 0.5,
-                        }}
-                      >
-                        Login
-                      </ListItemButton>
-                    </ListItem>
-
-                    <ListItem disablePadding>
-                      <ListItemButton
-                        component={NavLink}
-                        to="/signup"
-                        onClick={closeDrawer}
-                        sx={{
-                          borderRadius: 2,
-                        }}
-                      >
-                        Sign up
-                      </ListItemButton>
-                    </ListItem>
-                  </>
-                )}
-              </List>
-            </motion.div>
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={NavLink}
+                  to="/signup"
+                  onClick={closeDrawer}
+                  sx={{
+                    borderRadius: 2,
+                  }}
+                >
+                  Sign up
+                </ListItemButton>
+              </ListItem>
+            </>
           )}
-        </AnimatePresence>
+        </List>
       </Drawer>
     </>
   );

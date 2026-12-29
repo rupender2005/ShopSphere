@@ -4,6 +4,7 @@ const { Cart } = require("../models/cart.model");
 const { Product } = require("../models/product.model");
 const { cancelOrder: cancelOrderService } = require("../utils/cancelOrder");
 const { ResponseHandler } = require("../utils/responseHandler");
+const { calculateOrderPricing } = require("../utils/orderPricing");
 const { sendOrderConfirmation } = require("../utils/email/sendOrderConfirmation");
 
 // Create Order
@@ -58,15 +59,15 @@ const createOrder = async (req, res) => {
       subtotal += price * item.quantity;
     }
 
-    const shippingFee = subtotal >= 500 ? 0 : 50;
-    const marketplaceFee = 5;
     const selectedPaymentMethod = paymentMethod || "Razorpay";
-    const codFee = selectedPaymentMethod === "COD" ? 25 : 0;
-    // Product prices already include GST; store the included portion for display only.
-    const tax = Number(((subtotal * 18) / 118).toFixed(2));
-    const totalAmount = Number(
-      (subtotal + shippingFee + marketplaceFee + codFee).toFixed(2),
-    );
+    const {
+      shippingFee,
+      marketplaceFee,
+      codFee,
+      tax,
+      taxIncluded,
+      totalAmount,
+    } = calculateOrderPricing(subtotal, selectedPaymentMethod);
 
     const orderData = {
       user: req.user._id,
@@ -77,7 +78,7 @@ const createOrder = async (req, res) => {
       marketplaceFee,
       codFee,
       tax,
-      taxIncluded: true,
+      taxIncluded,
       totalAmount,
       paymentMethod: selectedPaymentMethod,
       inventoryDeducted: selectedPaymentMethod === "COD",

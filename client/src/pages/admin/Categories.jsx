@@ -17,6 +17,7 @@ import { Delete, Edit } from "@mui/icons-material";
 import categoryService from "../../services/categoryService";
 import Loader from "../../components/common/Loader";
 import ApiError from "../../components/common/ApiError";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 const Categories = () => {
   const [categories, setCategories] = useState([]);
@@ -24,6 +25,7 @@ const Categories = () => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -46,16 +48,19 @@ const Categories = () => {
     load().catch(() => {});
   }, [load, reloadKey]);
 
-  const removeCategory = async (id) => {
-    if (!window.confirm("Deactivate this category?")) return;
+  const removeCategory = async () => {
+    if (!confirmDelete) return;
+    const id = confirmDelete._id;
     setBusyId(id);
     setError("");
     setSuccess("");
     try {
       await categoryService.deleteCategory(id);
-      await load();
+      setConfirmDelete(null);
+      setCategories((current) => current.filter((category) => category._id !== id));
       setSuccess("Category deactivated.");
     } catch (requestError) {
+      setConfirmDelete(null);
       setError(requestError.message || "Unable to deactivate this category.");
     } finally {
       setBusyId("");
@@ -86,60 +91,59 @@ const Categories = () => {
           Add category
         </Button>
       </Stack>
-      {error ? (
-        <ApiError
-          message={error}
-          onRetry={() => setReloadKey((key) => key + 1)}
-        />
+      {error && (
+        <Box sx={{ mb: 2 }}>
+          <ApiError
+            message={error}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+        </Box>
+      )}
+      {success && !error && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
+          {success}
+        </Alert>
+      )}
+      {categories.length === 0 && !error ? (
+        <Typography color="text.secondary">
+          No categories yet. Add a category to organize products.
+        </Typography>
       ) : (
-        <>
-          {success && (
-            <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
-              {success}
-            </Alert>
-          )}
-          {categories.length === 0 ? (
-            <Typography color="text.secondary">
-              No categories yet. Add a category to organize products.
-            </Typography>
-          ) : (
-            categories.map((category) => (
-              <Paper
-                key={category._id}
-                sx={{
-                  p: 2,
-                  mb: 2,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                <Box sx={{ flex: 1 }}>
-                  <Typography fontWeight={700}>{category.name}</Typography>
-                  <Typography color="text.secondary">
-                    {category.description}
-                  </Typography>
-                </Box>
-                <IconButton
-                  aria-label={`Edit ${category.name}`}
-                  onClick={() => {
-                    setEdit(category);
-                    setOpen(true);
-                  }}
-                >
-                  <Edit />
-                </IconButton>
-                <IconButton
-                  aria-label={`Deactivate ${category.name}`}
-                  color="error"
-                  disabled={busyId === category._id}
-                  onClick={() => removeCategory(category._id)}
-                >
-                  <Delete />
-                </IconButton>
-              </Paper>
-            ))
-          )}
-        </>
+        categories.map((category) => (
+          <Paper
+            key={category._id}
+            sx={{
+              p: 2,
+              mb: 2,
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            <Box sx={{ flex: 1 }}>
+              <Typography fontWeight={700}>{category.name}</Typography>
+              <Typography color="text.secondary">
+                {category.description}
+              </Typography>
+            </Box>
+            <IconButton
+              aria-label={`Edit ${category.name}`}
+              onClick={() => {
+                setEdit(category);
+                setOpen(true);
+              }}
+            >
+              <Edit />
+            </IconButton>
+            <IconButton
+              aria-label={`Deactivate ${category.name}`}
+              color="error"
+              disabled={busyId === category._id}
+              onClick={() => setConfirmDelete(category)}
+            >
+              <Delete />
+            </IconButton>
+          </Paper>
+        ))
       )}
       <Dialog open={open} onClose={() => setOpen(false)}>
         <DialogTitle>{edit ? "Edit" : "Add"} category</DialogTitle>
@@ -147,6 +151,15 @@ const Categories = () => {
           <CategoryForm category={edit} onSaved={saveCategory} />
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title="Deactivate category?"
+        message={`Deactivate "${confirmDelete?.name || "this category"}"?`}
+        confirmLabel="Deactivate"
+        busy={Boolean(confirmDelete && busyId === confirmDelete._id)}
+        onConfirm={removeCategory}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 };

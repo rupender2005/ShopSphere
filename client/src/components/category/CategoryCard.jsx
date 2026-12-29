@@ -45,6 +45,11 @@ const CategoryCard = ({ category, index = 0 }) => {
           borderColor: "rgba(15,23,42,.14)",
           boxShadow: "0 18px 40px rgba(15,23,42,.10)",
         },
+        "&:focus-visible": {
+          outline: "2px solid",
+          outlineColor: "primary.main",
+          outlineOffset: 2,
+        },
       }}
     >
       <CardContent sx={{ p: 2.5, position: "relative", zIndex: 1 }}>

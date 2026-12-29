@@ -14,4 +14,3 @@ const handleServiceError = (error, serviceName, methodName) => {
 };
 
 export default handleServiceError;
-export { getErrorMessage };

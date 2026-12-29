@@ -39,7 +39,6 @@ const deleteProduct = async (productId) => {
 export default {
   getProducts,
   getProduct,
-  getProductById: getProduct,
   createProduct,
   updateProduct,
   deleteProduct,

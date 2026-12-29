@@ -17,6 +17,7 @@ import useCartStore from "../../store/cartStore";
 import useAuthStore from "../../store/authStore";
 import AuthRequiredDialog from "../common/AuthRequiredDialog";
 import SafeImage from "../common/SafeImage";
+import { formatINR } from "../../utils/format";
 
 const ProductCard = ({ data }) => {
   const [loading, setLoading] = useState(false);
@@ -45,7 +46,7 @@ const ProductCard = ({ data }) => {
   const price = data?.discountPrice ?? data?.price ?? 0;
   const hasDiscount = data?.discountPrice != null && Number(data.discountPrice) < Number(data.price);
   const image = data?.thumbnail || data?.images?.[0];
-  const imageCredit = data?.imageAttributions?.find((credit) => credit.imageNumber === 1);
+  const isOutOfStock = !data?.stock;
 
   const add = async () => {
     if (!isAuthenticated) {
@@ -88,41 +89,27 @@ const ProductCard = ({ data }) => {
               sx={{
                 aspectRatio: "1 / 1",
                 objectFit: "cover",
+                opacity: isOutOfStock ? 0.55 : 1,
                 transition: "transform .28s ease",
               }}
             />
           </Link>
 
-          {imageCredit && (
-            <Typography
-              variant="caption"
+          {isOutOfStock && (
+            <Chip
+              label="Out of stock"
+              size="small"
+              color="error"
               sx={{
                 position: "absolute",
-                right: 0,
-                bottom: 0,
-                left: 0,
-                px: 1,
-                py: 0.35,
-                color: "#fff",
-                bgcolor: "rgba(15, 23, 42, 0.72)",
-                textAlign: "center",
-                fontSize: "0.65rem",
+                top: 12,
+                left: 12,
+                fontWeight: 800,
               }}
-            >
-              Photo by{" "}
-              <a
-                href={imageCredit.photoUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: "inherit", textDecoration: "underline" }}
-              >
-                {imageCredit.photographer}
-              </a>{" "}
-              on <a href="https://www.pexels.com" target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Pexels</a>
-            </Typography>
+            />
           )}
 
-          {hasDiscount && (
+          {!isOutOfStock && hasDiscount && (
             <Chip
               label={`${Math.round((1 - Number(data.discountPrice) / Number(data.price)) * 100)}% OFF`}
               size="small"
@@ -201,11 +188,11 @@ const ProductCard = ({ data }) => {
 
           <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mt: "auto" }}>
             <Typography variant="h6" fontWeight={900}>
-              ₹{Number(price).toLocaleString("en-IN")}
+              {formatINR(price)}
             </Typography>
             {hasDiscount && (
               <Typography variant="body2" color="text.secondary" sx={{ textDecoration: "line-through" }}>
-                ₹{Number(data.price).toLocaleString("en-IN")}
+                {formatINR(data.price)}
               </Typography>
             )}
           </Stack>
