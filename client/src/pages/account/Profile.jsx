@@ -153,43 +153,54 @@ const Profile = () => {
           <TextField
             name="name"
             label="Name"
+            autoComplete="name"
             value={form.name}
             onChange={handleChange}
+            slotProps={{ htmlInput: { minLength: 2, maxLength: 50 } }}
             required
           />
           <TextField
             name="phone"
             label="Phone"
+            autoComplete="tel"
             value={form.phone}
             onChange={handleChange}
+            slotProps={{ htmlInput: { inputMode: "tel" } }}
           />
           <TextField
             name="street"
-            label="Street"
+            label="Street address"
+            autoComplete="street-address"
             value={form.street}
             onChange={handleChange}
+            sx={{ gridColumn: { sm: "1 / -1" } }}
           />
           <TextField
             name="city"
             label="City"
+            autoComplete="address-level2"
             value={form.city}
             onChange={handleChange}
           />
           <TextField
             name="state"
             label="State"
+            autoComplete="address-level1"
             value={form.state}
             onChange={handleChange}
           />
           <TextField
             name="postalCode"
             label="Postal code"
+            autoComplete="postal-code"
             value={form.postalCode}
             onChange={handleChange}
+            slotProps={{ htmlInput: { inputMode: "numeric" } }}
           />
           <TextField
             name="country"
             label="Country"
+            autoComplete="country-name"
             value={form.country}
             onChange={handleChange}
           />

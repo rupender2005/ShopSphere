@@ -89,6 +89,11 @@ const ProductReviews = ({
               minRows={3}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
+              helperText={
+                comment.length > 0 && comment.trim().length < 5
+                  ? "At least 5 characters"
+                  : undefined
+              }
               sx={{ my: 2 }}
               required
             />

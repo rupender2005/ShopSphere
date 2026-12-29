@@ -94,6 +94,7 @@ const ResetPassword = () => {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
+          slotProps={{ htmlInput: { minLength: 8, maxLength: 128 } }}
           helperText="At least 8 characters"
           required
           autoFocus
@@ -103,6 +104,7 @@ const ResetPassword = () => {
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           autoComplete="new-password"
+          slotProps={{ htmlInput: { minLength: 8, maxLength: 128 } }}
           required
         />
         <Button type="submit" variant="contained" fullWidth size="large" disabled={isLoading}>

@@ -95,6 +95,7 @@ const ProductForm = ({ product, categories, onSaved }) => {
         label="Name"
         value={values.name}
         onChange={(event) => updateValue("name", event.target.value)}
+        slotProps={{ htmlInput: { minLength: 2, maxLength: 200 } }}
         required
       />
       <TextField
@@ -103,6 +104,7 @@ const ProductForm = ({ product, categories, onSaved }) => {
         minRows={4}
         value={values.description}
         onChange={(event) => updateValue("description", event.target.value)}
+        slotProps={{ htmlInput: { minLength: 10, maxLength: 5000 } }}
         required
       />
       <Box
@@ -153,6 +155,7 @@ const ProductForm = ({ product, categories, onSaved }) => {
         label="Brand"
         value={values.brand}
         onChange={(event) => updateValue("brand", event.target.value)}
+        slotProps={{ htmlInput: { maxLength: 100 } }}
       />
       <TextField
         select

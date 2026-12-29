@@ -90,13 +90,30 @@ const Signup = () => {
 
               <Box component="form" onSubmit={submit}>
                 <Stack spacing={2}>
-                  <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} fullWidth />
-                  <TextField label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
+                  <TextField
+                    label="Name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    autoComplete="name"
+                    slotProps={{ htmlInput: { minLength: 2, maxLength: 50 } }}
+                    helperText="Optional — at least 2 characters if provided"
+                    fullWidth
+                  />
+                  <TextField
+                    label="Email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    autoComplete="email"
+                    required
+                    fullWidth
+                  />
                   <PasswordField
                     label="Password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="new-password"
+                    slotProps={{ htmlInput: { minLength: 8, maxLength: 128 } }}
                     required
                     fullWidth
                     helperText="At least 8 characters"

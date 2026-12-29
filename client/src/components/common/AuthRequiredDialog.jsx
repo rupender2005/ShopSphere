@@ -106,9 +106,9 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
         </IconButton>
       </DialogTitle>
 
-      <DialogContent sx={{ pt: 2.5 }}>
+      <DialogContent>
         {sent ? (
-          <Stack spacing={2.5}>
+          <Stack spacing={2.5} sx={{ pt: 2 }}>
             <Alert severity="success" icon={<LockResetOutlinedIcon />}>
               <strong>Reset link sent.</strong> If an account exists for {email}, check that inbox for the password reset email.
             </Alert>
@@ -117,7 +117,7 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
             </Button>
           </Stack>
         ) : mode === "login" ? (
-          <Box component="form" onSubmit={handleLogin}>
+          <Box component="form" onSubmit={handleLogin} sx={{ pt: 2 }}>
             <Stack spacing={2}>
               {(localError || storeError) && (
                 <Alert severity="error">{localError || storeError}</Alert>
@@ -174,7 +174,7 @@ const AuthRequiredDialog = ({ open, onClose, initialMode = "login", onAuthentica
             </Stack>
           </Box>
         ) : (
-          <Box component="form" onSubmit={handleForgotPassword}>
+          <Box component="form" onSubmit={handleForgotPassword} sx={{ pt: 2 }}>
             <Stack spacing={2}>
               {(localError || storeError) && (
                 <Alert severity="error">{localError || storeError}</Alert>
