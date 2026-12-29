@@ -4,6 +4,7 @@ import { getToken, removeToken } from "../utils/storage";
 
 const api = axios.create({
   baseURL: env.apiUrl,
+  timeout: 60000,
   headers: {
     Accept: "application/json",
     "Content-Type": "application/json",

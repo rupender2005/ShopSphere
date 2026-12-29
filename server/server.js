@@ -114,7 +114,9 @@ const startServer = async () => {
 
     console.log("Database connection established.");
 
-    if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+    if (process.env.RESEND_API_KEY) {
+      console.log("Email delivery configured via Resend API.");
+    } else if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
       transporter.verify((error) => {
         if (error) {
           console.error("Email configuration check failed:");

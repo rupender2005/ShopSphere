@@ -69,6 +69,11 @@ const Signup = () => {
           {registrationMessage ? (
             <Stack spacing={2}>
               <Alert severity="success">{registrationMessage}</Alert>
+              <Typography variant="body2" color="text.secondary" textAlign="center">
+                If signing in fails—for example if this email already existed or used
+                Google Sign-In—use <strong>Continue with Google</strong> or{" "}
+                <Link to="/forgot-password">Forgot password</Link>.
+              </Typography>
               <Button
                 component={Link}
                 to={`/login?redirect=${encodeURIComponent(redirect)}`}
